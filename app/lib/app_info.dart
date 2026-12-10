@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.4';
+  static const String version = '5.12.5';
 
-  static const String versionCode = '248';
+  static const String versionCode = '249';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -77,6 +77,10 @@ class AppInfo {
     '✓ Explicit "you have the latest version" confirmation on every update check',
     '🔁 A–B section repeat: mark start and end on the player bar and loop just that part of the song (highlighted on the progress bar)',
     '🕒 Track time stamps now show hours for long audio (HH:MM:SS.mss) — meditations and mixes over 1 hour no longer read "minutes over 60"',
+    '🛠️ Fix: player button row no longer overflows the screen edge on 420dpi displays',
+    '🎼 Line highlight and auto-scroll follow the real playback position — the playing song is found in every list',
+    '🔐 Permission requests deduplicated (one dialog instead of a pile); bottom navigation sizes itself to any screen',
+    '🆕 "New" sorting in playlists is now truly by when YOU added the song to the playlist — tracks added today always come first',
   ];
 
   static const List<String> supportedLanguages = [

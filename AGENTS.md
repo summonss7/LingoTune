@@ -21,6 +21,13 @@ session), затем разделы «Задача», «Критерии гот�
 todo | in_progress | review | done | blocked. В шапке может стоять build: false —
 флажок Артёма «версию не собирать» (aila-418): по такой карточке новую версию программы
 НЕ собирать и номер версии НЕ поднимать (коммит, CHANGELOG и отчёт — как обычно).
+Обратное — правило по умолчанию (Артём, lingotune-022): если карточка меняла код
+приложения, новая версия в том же сеансе собирается и публикуется АВТОМАТОМ —
+поднять версию+versionCode (`app/pubspec.yaml`, `app/lib/app_info.dart`,
+`app/android/app/build.gradle` + archivesBaseName), собрать release- и debug-APK в
+`builds/`, опубликовать в центр автообновления `publish_release.ps1` (без публикации
+в центр релиза НЕТ — приложение обновление не увидит). Пропуск — только по явному
+build: false в шапке карточки.
 
 1. Получив задание — прочитай карточку целиком; поставь status: in_progress и обнови
    updated (поля id и session не менять).
@@ -43,14 +50,16 @@ todo | in_progress | review | done | blocked. В шапке может стоя�
 ## Карта проекта
 
 - LingoTune — Flutter/Dart 3.0+ приложение для изучения языков через музыку + Python-утилиты.
-  Версия 5.12.3: `app/pubspec.yaml`, `app/lib/app_info.dart`, `app/android/app/build.gradle`.
+  Версия 5.12.5: `app/pubspec.yaml`, `app/lib/app_info.dart`, `app/android/app/build.gradle`.
 - Папки: `app/` (Flutter), `scripts/` (Python), `input/`+`output/` (песни), `docs/`
   (ARCHITECTURE, CONTENT_PIPELINE, CHANGELOG, SETUP, DATA_FORMATS, TROUBLESHOOTING, plans/,
   archive/), `CARDS/` (карточки), `builds/` (релизные APK, только сюда).
 - Команды (из `app/`): `flutter pub get` · `flutter test` · `flutter analyze` ·
   `dart format .` · `flutter build apk --release`.
 - Релиз: `build_apk_v5.7.4.ps1` (APK → `builds\`), публикация — `publish_release.ps1`
-  (Aila + GitHub Releases).
+  (Aila + GitHub Releases). Карточка с правками кода → версия поднимается, релиз
+  собирается и публикуется в автообновление автоматически в том же сеансе (lingotune-022;
+  отключение — только build: false в шапке карточки).
 
 ## Ключевые инварианты
 
