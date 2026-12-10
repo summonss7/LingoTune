@@ -17,6 +17,14 @@ class Song {
   final bool isInLibrary;
   final DateTime createdAt;
 
+  /// Когда песня добавлена в тот плейлист, из которого она загружена
+  /// (playlist_songs.addedAt, lingotune-021). Заполняется только
+  /// DatabaseService.getSongsInPlaylist; это свойство связи, а не строки
+  /// таблицы songs, поэтому в toJson не пишется. Нул — песня получена
+  /// не из плейлиста (например, getAllSongs) — сортировка по дате
+  /// откатывается на createdAt.
+  final DateTime? playlistAddedAt;
+
   Song({
     required this.id,
     required this.title,
@@ -33,6 +41,7 @@ class Song {
     this.hasLyrics = true,
     this.isInLibrary = true,
     DateTime? createdAt,
+    this.playlistAddedAt,
   }) : translations = translations ?? [],
         createdAt = createdAt ?? DateTime.now();
 
@@ -64,6 +73,9 @@ class Song {
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'] as String)
           : DateTime.now(),
+      playlistAddedAt: json['playlistAddedAt'] != null
+          ? DateTime.parse(json['playlistAddedAt'] as String)
+          : null,
     );
   }
 
@@ -102,6 +114,7 @@ class Song {
     bool? hasLyrics,
     bool? isInLibrary,
     DateTime? createdAt,
+    DateTime? playlistAddedAt,
   }) {
     return Song(
       id: id ?? this.id,
@@ -119,6 +132,7 @@ class Song {
       hasLyrics: hasLyrics ?? this.hasLyrics,
       isInLibrary: isInLibrary ?? this.isInLibrary,
       createdAt: createdAt ?? this.createdAt,
+      playlistAddedAt: playlistAddedAt ?? this.playlistAddedAt,
     );
   }
 }

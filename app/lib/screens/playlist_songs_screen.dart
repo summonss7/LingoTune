@@ -24,6 +24,7 @@ import '../services/database_service.dart';
 import '../services/settings_provider.dart';
 import '../services/export_import_service.dart';
 import '../services/folder_config_service.dart';
+import '../utils/playlist_sort.dart';
 import 'package:lingotune/l10n/app_localizations.dart';
 import 'player_screen.dart';
 import 'lyric_generator_dialog.dart';
@@ -220,23 +221,9 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
   }
 
   void _applySorting() {
-    switch (_sortBy) {
-      case 'alphabetical_asc':
-        _songs.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-        break;
-      case 'alphabetical_desc':
-        _songs.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
-        break;
-      case 'date_asc':
-        _songs.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-        break;
-      case 'date_desc':
-        _songs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        break;
-      case 'default':
-      default:
-        break;
-    }
+    // «По дате» здесь — по дате добавления в этот плейлист, а не в библиотеку
+    // (lingotune-021); детали и стабильный тай-брейк — в playlist_sort.dart.
+    sortPlaylistSongs(_songs, _sortBy);
   }
 
   Future<void> _editCoverArt(Song song) async {

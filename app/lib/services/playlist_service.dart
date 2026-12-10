@@ -588,8 +588,15 @@ class PlaylistService {
         await Future.delayed(const Duration(milliseconds: 1));
       }
 
+      // Дата добавления в плейлист живёт на связи (lingotune-021).
+      // clearPlaylistSongs стирает все связи — запоминаем прежние даты и
+      // переносим их при пере-вставке, чтобы сортировка «Новые» не
+      // сбрасывалась при каждом обновлении папки; новым песням — сейчас.
+      final previousAddedDates = await _databaseService.getPlaylistSongAddedDates(playlist.id);
+
       await _databaseService.clearPlaylistSongs(playlist.id);
 
+      final addedNowIso = DateTime.now().toIso8601String();
       final batch = (await _databaseService.database).batch();
       for (int i = 0; i < songsToAdd.length; i++) {
         batch.insert(
@@ -598,6 +605,7 @@ class PlaylistService {
             'playlistId': playlist.id,
             'songId': songsToAdd[i],
             'position': i,
+            'addedAt': previousAddedDates[songsToAdd[i]] ?? addedNowIso,
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );

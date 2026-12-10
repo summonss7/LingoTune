@@ -48,7 +48,7 @@ class DatabaseService {
       try {
         return await openDatabase(
           databasePath,
-      version: 11,
+      version: 12,
           onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE songs (
@@ -102,6 +102,7 @@ class DatabaseService {
             playlistId TEXT,
             songId TEXT,
             position INTEGER,
+            addedAt TEXT,
             PRIMARY KEY (playlistId, songId),
             FOREIGN KEY (playlistId) REFERENCES playlists(id) ON DELETE CASCADE,
             FOREIGN KEY (songId) REFERENCES songs(id) ON DELETE CASCADE
@@ -194,6 +195,17 @@ class DatabaseService {
 
         if (oldVersion < 11) {
           await db.execute('ALTER TABLE songs ADD COLUMN isInLibrary INTEGER DEFAULT 1');
+        }
+
+        if (oldVersion < 12) {
+          // Дата добавления песни в плейлист — живёт на связи, а не на песне
+          // (lingotune-021). Существующим связям проставляем дату попадания
+          // песни в библиотеку — лучшее доступное приближение для бэкфилла.
+          await db.execute('ALTER TABLE playlist_songs ADD COLUMN addedAt TEXT');
+          await db.execute('''
+            UPDATE playlist_songs
+            SET addedAt = (SELECT s.createdAt FROM songs s WHERE s.id = playlist_songs.songId)
+          ''');
         }
       },
     );
@@ -431,7 +443,8 @@ class DatabaseService {
   Future<List<Song>> getSongsInPlaylist(String playlistId) async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT s.* FROM songs s
+      SELECT s.*, COALESCE(ps.addedAt, s.createdAt) AS playlistAddedAt
+      FROM songs s
       INNER JOIN playlist_songs ps ON s.id = ps.songId
       WHERE ps.playlistId = ?
       ORDER BY ps.position
@@ -454,8 +467,28 @@ class DatabaseService {
         language: maps[i]['language'] as String?,
         hasLyrics: hasLyrics,
         createdAt: DateTime.parse(maps[i]['createdAt'] as String),
+        playlistAddedAt: maps[i]['playlistAddedAt'] != null
+            ? DateTime.parse(maps[i]['playlistAddedAt'] as String)
+            : null,
       );
     });
+  }
+
+  /// Даты добавления песен в плейлист (ISO-строки) по связям
+  /// (lingotune-021). Нужны сервису синхронизации папки, чтобы при
+  /// пере-вставке связей не стирать даты: clearPlaylistSongs удаляет
+  /// все строки playlist_songs плейлиста.
+  Future<Map<String, String>> getPlaylistSongAddedDates(String playlistId) async {
+    final db = await database;
+    final rows = await db.query(
+      'playlist_songs',
+      columns: ['songId', 'addedAt'],
+      where: 'playlistId = ? AND addedAt IS NOT NULL',
+      whereArgs: [playlistId],
+    );
+    return {
+      for (final row in rows) row['songId'] as String: row['addedAt'] as String,
+    };
   }
 
   Future<void> addSongToPlaylist(String playlistId, String songId) async {
@@ -481,6 +514,7 @@ class DatabaseService {
           'playlistId': playlistId,
           'songId': songId,
           'position': position,
+          'addedAt': DateTime.now().toIso8601String(),
         },
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
@@ -964,18 +998,51 @@ class DatabaseService {
             // Sort by creation date to keep the oldest one
             records.sort((a, b) => (a['createdAt'] as String).compareTo(b['createdAt'] as String));
             
-            final keepId = records[0]['id'] as String;
-            final toDelete = records.skip(1).map((r) => r['id'] as String).toList();
-            
-            for (final otherId in toDelete) {
-              debugPrint('♻️ Merging duplicate song: $otherId -> $keepId');
-              
-              // 1. Move songs in playlists to the kept ID (ignore duplicates in same playlist via SQL)
-              await txn.rawUpdate('''
-                UPDATE OR IGNORE playlist_songs 
-                SET songId = ? 
-                WHERE songId = ?
-              ''', [keepId, otherId]);
+      final keepId = records[0]['id'] as String;
+      final keepCreatedAt = records[0]['createdAt'] as String;
+      final duplicates = records.skip(1).toList();
+
+      for (final duplicate in duplicates) {
+        final otherId = duplicate['id'] as String;
+        final otherCreatedAt = duplicate['createdAt'] as String;
+        debugPrint('♻️ Merging duplicate song: $otherId -> $keepId');
+
+        // Оба дубля могли лежать в одном плейлисте: при слиянии выживает
+        // связь старой строки, а свежая — с датой сегодняшнего добавления —
+        // гибнет (lingotune-021). Переносим на выжившую связь более свежую
+        // из дат, иначе повторно закинутый сегодня файл после дедупликации
+        // снова опускается вниз при сортировке «Новые».
+        final duplicateLinks = await txn.query(
+          'playlist_songs',
+          where: 'songId = ?',
+          whereArgs: [otherId],
+        );
+        for (final dupLink in duplicateLinks) {
+          final playlistId = dupLink['playlistId'] as String;
+          final keepLinks = await txn.query(
+            'playlist_songs',
+            where: 'playlistId = ? AND songId = ?',
+            whereArgs: [playlistId, keepId],
+          );
+          if (keepLinks.isEmpty) continue; // связь переедет целиком ниже
+          final keepDate = (keepLinks[0]['addedAt'] as String?) ?? keepCreatedAt;
+          final dupDate = (dupLink['addedAt'] as String?) ?? otherCreatedAt;
+          if (dupDate.compareTo(keepDate) > 0) {
+            await txn.update(
+              'playlist_songs',
+              {'addedAt': dupDate},
+              where: 'playlistId = ? AND songId = ?',
+              whereArgs: [playlistId, keepId],
+            );
+          }
+        }
+
+        // 1. Move songs in playlists to the kept ID (ignore duplicates in same playlist via SQL)
+        await txn.rawUpdate('''
+          UPDATE OR IGNORE playlist_songs
+          SET songId = ?
+          WHERE songId = ?
+        ''', [keepId, otherId]);
               
               // 2. Remove remaining links to the dupe if the above IGNORE'd some (i.e. dupe was already in playlist)
               await txn.delete('playlist_songs', where: 'songId = ?', whereArgs: [otherId]);

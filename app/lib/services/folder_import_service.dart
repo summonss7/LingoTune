@@ -279,6 +279,10 @@ class FolderImportService {
           originalLanguage: existingSong?.originalLanguage ?? 'unknown',
           hasLyrics: hasLyrics || ((existingSong?.hasLyrics ?? false) && !currentLrcIsMissing && !currentTransIsMissing),
           isInLibrary: existingSong?.isInLibrary ?? true,
+          // Дата попадания песни в библиотеку не должна сбрасываться при
+          // повторном импорте папки: от неё зависит сортировка по дате
+          // (lingotune-021). Как и в refreshPlaylistFolder — храним старую.
+          createdAt: existingSong?.createdAt,
         );
 
         songsToInsert.add(song);
@@ -425,6 +429,7 @@ class FolderImportService {
           'playlistId': playlistId,
           'songId': songs[i].id,
           'position': i,
+          'addedAt': DateTime.now().toIso8601String(),
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );

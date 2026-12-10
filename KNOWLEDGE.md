@@ -211,6 +211,14 @@ void main() {
 - Uses `sqflite` for SQLite database
 - `DatabaseService` handles all database operations
 - Always use transactions for multiple writes
+- **Playlist-membership date invariant** (lingotune-021): «когда добавлено в
+  плейлист» живёт на связи — `playlist_songs.addedAt` (DB v12), НЕ на песне.
+  `songs.createdAt` — дата попадания в библиотеку; сортировка плейлиста «по
+  дате» использует `Song.playlistAddedAt` (COALESCE(addedAt, createdAt) из
+  `getSongsInPlaylist`) c тай-брейком по position (`utils/playlist_sort.dart`).
+  Любой код, пере-вставляющий связи (`refreshPlaylistFolder` после
+  `clearPlaylistSongs`) или сливающий дубли (`deduplicateSongs`), обязан
+  переносить addedAt — иначе дата добавления теряется.
 
 ---
 
