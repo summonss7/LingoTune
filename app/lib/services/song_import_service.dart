@@ -23,9 +23,9 @@ class SongImportService {
     required DatabaseService databaseService,
     required PlaylistService playlistService,
     required CoverArtService coverArtService,
-  }) : _databaseService = databaseService,
-       _playlistService = playlistService,
-       _coverArtService = coverArtService;
+  })  : _databaseService = databaseService,
+        _playlistService = playlistService,
+        _coverArtService = coverArtService;
 
   Future<int> importAudioFiles({
     required BuildContext context,
@@ -103,10 +103,7 @@ class SongImportService {
     required String audioPath,
   }) async {
     final fileName = path.basename(audioPath);
-    final title = fileName.replaceAll(
-      RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false),
-      '',
-    );
+    final title = stripMediaExtension(fileName);
     final baseName = path.basenameWithoutExtension(audioPath);
 
     String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
@@ -129,9 +126,8 @@ class SongImportService {
       artist: 'Unknown Artist',
       audioPath: audioPath,
       lrcPath: lrcPathToSave,
-      translationsPath: translationFiles.isNotEmpty
-          ? translationFiles.first.filePath
-          : null,
+      translationsPath:
+          translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
       originalLanguage: 'unknown',
       hasLyrics: hasLyrics,
     );
@@ -193,9 +189,9 @@ class SongImportService {
         final baseName = path.basenameWithoutExtension(audioPath);
 
         final matchingLrc = lrcFiles.cast<String?>().firstWhere(
-          (lrc) => lrc != null && path.basename(lrc).startsWith(baseName),
-          orElse: () => null,
-        );
+              (lrc) => lrc != null && path.basename(lrc).startsWith(baseName),
+              orElse: () => null,
+            );
 
         final matchingJsons = jsonFiles
             .where((jsonFile) => path.basename(jsonFile).startsWith(baseName))
@@ -208,9 +204,8 @@ class SongImportService {
           artist: 'Unknown Artist',
           audioPath: audioPath,
           lrcPath: matchingLrc,
-          translationsPath: matchingJsons.isNotEmpty
-              ? matchingJsons.first
-              : null,
+          translationsPath:
+              matchingJsons.isNotEmpty ? matchingJsons.first : null,
           originalLanguage: 'unknown',
           hasLyrics: hasLyrics,
         );

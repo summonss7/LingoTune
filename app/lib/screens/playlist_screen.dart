@@ -18,6 +18,7 @@ import '../services/lyrics_service.dart';
 import '../services/translation_service.dart';
 import '../services/cover_art_service.dart';
 import 'package:lingotune/l10n/app_localizations.dart';
+import 'package:lingotune/utils/media_extensions.dart';
 import 'playlist_songs_screen.dart';
 import 'package:image/image.dart' as img;
 
@@ -98,11 +99,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     switch (_sortBy) {
       case 'name_asc':
         sortedRegular = List.from(regularPlaylists)
-          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+          ..sort(
+              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
         break;
       case 'name_desc':
         sortedRegular = List.from(regularPlaylists)
-          ..sort((a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+          ..sort(
+              (a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
         break;
       case 'date_desc':
         sortedRegular = List.from(regularPlaylists)
@@ -120,10 +123,16 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     // Сортируем системные плейлисты (Favorites всегда первый)
     systemPlaylists.sort((a, b) {
-      if (a.name.toLowerCase().contains('favorite') || a.name.toLowerCase().contains('избран') || a.name.toLowerCase().contains('избр') || a.name.toLowerCase().contains('favor')) {
+      if (a.name.toLowerCase().contains('favorite') ||
+          a.name.toLowerCase().contains('избран') ||
+          a.name.toLowerCase().contains('избр') ||
+          a.name.toLowerCase().contains('favor')) {
         return -1;
       }
-      if (b.name.toLowerCase().contains('favorite') || b.name.toLowerCase().contains('избран') || b.name.toLowerCase().contains('избр') || b.name.toLowerCase().contains('favor')) {
+      if (b.name.toLowerCase().contains('favorite') ||
+          b.name.toLowerCase().contains('избран') ||
+          b.name.toLowerCase().contains('избр') ||
+          b.name.toLowerCase().contains('favor')) {
         return 1;
       }
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -157,10 +166,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     }
   }
 
-  Future<String?> _generatePlaylistCoverArt(String playlistName, String playlistId) async {
+  Future<String?> _generatePlaylistCoverArt(
+      String playlistName, String playlistId) async {
     try {
       final gradient = CoverArtService.getGradientForSong(playlistName);
-      final initial = playlistName.isNotEmpty ? playlistName[0].toUpperCase() : '?';
+      final initial =
+          playlistName.isNotEmpty ? playlistName[0].toUpperCase() : '?';
 
       final image = img.Image(width: 200, height: 200);
 
@@ -196,10 +207,18 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     final iconOptions = [
       {'value': null, 'label': l10n.playlistPlay, 'icon': Icons.playlist_play},
-      {'value': 'music_note', 'label': l10n.musicNote, 'icon': Icons.music_note},
+      {
+        'value': 'music_note',
+        'label': l10n.musicNote,
+        'icon': Icons.music_note
+      },
       {'value': 'favorite', 'label': l10n.favorite, 'icon': Icons.favorite},
       {'value': 'language', 'label': l10n.language, 'icon': Icons.language},
-      {'value': 'library_music', 'label': l10n.libraryMusic, 'icon': Icons.library_music},
+      {
+        'value': 'library_music',
+        'label': l10n.libraryMusic,
+        'icon': Icons.library_music
+      },
     ];
     String? selectedIcon;
 
@@ -218,11 +237,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   decoration: BoxDecoration(
                     color: Colors.green.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                    border:
+                        Border.all(color: Colors.green.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.folder_open, color: Colors.green, size: 24),
+                      const Icon(Icons.folder_open,
+                          color: Colors.green, size: 24),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -230,11 +251,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                           children: [
                             Text(
                               path.basename(selectedMusicFolder!),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 14),
                             ),
                             Text(
                               selectedMusicFolder!,
-                              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                              style: TextStyle(
+                                  fontSize: 11, color: Colors.grey[600]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -265,17 +288,20 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                         children: [
                           Text(
                             l10n.selectMusicFolder,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                           Text(
                             l10n.tapToSelectFolder,
-                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey[600]),
                           ),
                         ],
                       ),
                     ),
                     onPressed: () async {
-                      final result = await FilePicker.platform.getDirectoryPath();
+                      final result =
+                          await FilePicker.platform.getDirectoryPath();
                       if (result != null && result.isNotEmpty) {
                         setState(() {
                           selectedMusicFolder = result;
@@ -348,14 +374,16 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 }
 
                 if (selectedMusicFolder != null) {
-                  final permissionGranted = await _requestFolderPermissions(context);
+                  final permissionGranted =
+                      await _requestFolderPermissions(context);
                   if (!permissionGranted) {
                     return;
                   }
                 }
 
                 try {
-                  final playlistId = DateTime.now().millisecondsSinceEpoch.toString();
+                  final playlistId =
+                      DateTime.now().millisecondsSinceEpoch.toString();
                   final playlist = Playlist(
                     id: playlistId,
                     name: name,
@@ -365,7 +393,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   );
                   await _playlistService.insertPlaylist(playlist);
 
-                  final coverArtPath = await _generatePlaylistCoverArt(name, playlistId);
+                  final coverArtPath =
+                      await _generatePlaylistCoverArt(name, playlistId);
                   if (coverArtPath != null) {
                     final updatedPlaylist = playlist.copyWith(
                       coverArtPath: coverArtPath,
@@ -384,7 +413,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.failedToCreatePlaylist(e.toString()))),
+                      SnackBar(
+                          content:
+                              Text(l10n.failedToCreatePlaylist(e.toString()))),
                     );
                   }
                 }
@@ -393,8 +424,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             ),
           ],
         ),
-       ),
-     );
+      ),
+    );
     controller.dispose();
   }
 
@@ -443,7 +474,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     }
   }
 
-  Future<void> _refreshPlaylistFolder(Playlist playlist, AppLocalizations l10n) async {
+  Future<void> _refreshPlaylistFolder(
+      Playlist playlist, AppLocalizations l10n) async {
     if (playlist.musicFolderPath == null) {
       return;
     }
@@ -484,27 +516,27 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   Future<void> _linkFolderToPlaylist(Playlist playlist) async {
     final l10n = AppLocalizations.of(context)!;
-    
+
     try {
       final result = await FilePicker.platform.getDirectoryPath();
-      
+
       if (result != null && result.isNotEmpty) {
         final dir = Directory(result);
         final exists = await dir.exists();
-        
+
         if (exists) {
           final updatedPlaylist = playlist.copyWith(
             musicFolderPath: result,
           );
           await _playlistService.updatePlaylist(updatedPlaylist);
-          
+
           setState(() {
             final index = _playlists.indexWhere((p) => p.id == playlist.id);
             if (index != -1) {
               _playlists[index] = updatedPlaylist;
             }
           });
-          
+
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -539,20 +571,20 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   Future<void> _unlinkFolderFromPlaylist(Playlist playlist) async {
     final l10n = AppLocalizations.of(context)!;
-    
+
     try {
       final updatedPlaylist = playlist.copyWith(
         musicFolderPath: null,
       );
       await _playlistService.updatePlaylist(updatedPlaylist);
-      
+
       setState(() {
         final index = _playlists.indexWhere((p) => p.id == playlist.id);
         if (index != -1) {
           _playlists[index] = updatedPlaylist;
         }
       });
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -595,8 +627,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             child: Text(l10n.cancel),
           ),
           TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text),
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
             child: Text(l10n.save),
           ),
         ],
@@ -610,8 +641,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       // Дубль имени запутает пользователя в списке — не даём создать.
       final all = await _playlistService.getAllPlaylists();
       final duplicate = all.any((p) =>
-          p.id != playlist.id &&
-          p.name.toLowerCase() == newName.toLowerCase());
+          p.id != playlist.id && p.name.toLowerCase() == newName.toLowerCase());
       if (duplicate) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -691,7 +721,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty)
+            if (playlist.coverArtPath != null &&
+                playlist.coverArtPath!.isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.file(
@@ -713,7 +744,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 ),
                 child: Center(
                   child: Text(
-                    playlist.name.isNotEmpty ? playlist.name[0].toUpperCase() : '?',
+                    playlist.name.isNotEmpty
+                        ? playlist.name[0].toUpperCase()
+                        : '?',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 40,
@@ -728,7 +761,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               title: Text(l10n.selectFromGallery),
               onTap: () => Navigator.of(context).pop('gallery'),
             ),
-            if (playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty)
+            if (playlist.coverArtPath != null &&
+                playlist.coverArtPath!.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.delete),
                 title: Text(l10n.removeCover),
@@ -792,7 +826,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(l10n.errorWithMessage('Permission check failed: $e')),
+              content:
+                  Text(l10n.errorWithMessage('Permission check failed: $e')),
               backgroundColor: Colors.red,
             ),
           );
@@ -807,13 +842,15 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           String imagePath = pickedFile.path;
 
           if (imagePath.startsWith('content://')) {
-            debugPrint('Content URI detected, converting to file path: $imagePath');
+            debugPrint(
+                'Content URI detected, converting to file path: $imagePath');
             try {
               final xFile = pickedFile;
               final bytes = await xFile.readAsBytes();
 
               final tempDir = await getTemporaryDirectory();
-              final tempFile = File('${tempDir.path}/temp_cover_${DateTime.now().millisecondsSinceEpoch}.jpg');
+              final tempFile = File(
+                  '${tempDir.path}/temp_cover_${DateTime.now().millisecondsSinceEpoch}.jpg');
               await tempFile.writeAsBytes(bytes);
 
               imagePath = tempFile.path;
@@ -832,7 +869,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             }
           }
 
-          final newCoverPath = await CoverArtService.saveCoverArt(imagePath, playlist.name);
+          final newCoverPath =
+              await CoverArtService.saveCoverArt(imagePath, playlist.name);
 
           final updatedPlaylist = playlist.copyWith(
             coverArtPath: newCoverPath,
@@ -992,7 +1030,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       for (final file in files) {
         if (file is File) {
           final extension = path.extension(file.path).toLowerCase();
-          if (['.mp3', '.wav', '.m4a', '.ogg', '.flac'].contains(extension)) {
+          if (isPlayableMediaFile(file.path)) {
             audioFiles.add(file);
           } else if (extension == '.zip') {
             lyricsFiles.add(file);
@@ -1176,7 +1214,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       Text(
                         'Create your first playlist to organize your songs',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                       ),
                     ],
@@ -1188,7 +1228,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   itemBuilder: (context, index) {
                     final playlist = _playlists[index];
                     return FutureBuilder<int>(
-                      future: _playlistService.getPlaylistSongCount(playlist.id),
+                      future:
+                          _playlistService.getPlaylistSongCount(playlist.id),
                       builder: (context, snapshot) {
                         final songCount = snapshot.data ?? 0;
                         return Card(
@@ -1206,18 +1247,24 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                   width: 56,
                                   height: 56,
                                   decoration: BoxDecoration(
-                                    color: playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty
+                                    color: playlist.coverArtPath != null &&
+                                            playlist.coverArtPath!.isNotEmpty
                                         ? null
-                                        : Theme.of(context).colorScheme.secondaryContainer,
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .secondaryContainer,
                                   ),
                                   child: Stack(
                                     children: [
-                                      if (playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty)
+                                      if (playlist.coverArtPath != null &&
+                                          playlist.coverArtPath!.isNotEmpty)
                                         Positioned.fill(
-                                          child: CoverArtService.buildCoverArtWidget(
+                                          child: CoverArtService
+                                              .buildCoverArtWidget(
                                             title: playlist.name,
                                             coverArtPath: playlist.coverArtPath,
-                                            coverArtVersion: playlist.coverArtVersion,
+                                            coverArtVersion:
+                                                playlist.coverArtVersion,
                                             size: 56,
                                           ),
                                         )
@@ -1227,8 +1274,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                         Positioned.fill(
                                           child: Container(
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withOpacity(0.3),
-                                              borderRadius: BorderRadius.circular(8),
+                                              color:
+                                                  Colors.black.withOpacity(0.3),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
                                             ),
                                             child: const Icon(
                                               Icons.edit,
@@ -1247,10 +1296,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                 Expanded(
                                   child: Text(
                                     playlist.name,
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                if (playlist.musicFolderPath != null && playlist.musicFolderPath!.isNotEmpty)
+                                if (playlist.musicFolderPath != null &&
+                                    playlist.musicFolderPath!.isNotEmpty)
                                   const Icon(
                                     Icons.folder_open,
                                     size: 18,
@@ -1261,12 +1312,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('$songCount ${l10n.allSongs.toLowerCase()}'),
-                                if (playlist.musicFolderPath != null && playlist.musicFolderPath!.isNotEmpty)
+                                Text(
+                                    '$songCount ${l10n.allSongs.toLowerCase()}'),
+                                if (playlist.musicFolderPath != null &&
+                                    playlist.musicFolderPath!.isNotEmpty)
                                   Text(
                                     '${playlist.musicFolderPath!}',
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.primary,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1314,12 +1372,14 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                           ],
                                         ),
                                       ),
-                                      if (playlist.musicFolderPath == null || playlist.musicFolderPath!.isEmpty)
+                                      if (playlist.musicFolderPath == null ||
+                                          playlist.musicFolderPath!.isEmpty)
                                         PopupMenuItem(
                                           value: 'link_folder',
                                           child: Row(
                                             children: [
-                                              const Icon(Icons.folder_open, size: 20),
+                                              const Icon(Icons.folder_open,
+                                                  size: 20),
                                               const SizedBox(width: 8),
                                               Text(l10n.selectMusicFolder),
                                             ],
@@ -1330,7 +1390,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                           value: 'check_access',
                                           child: Row(
                                             children: [
-                                              const Icon(Icons.check_circle, size: 20),
+                                              const Icon(Icons.check_circle,
+                                                  size: 20),
                                               const SizedBox(width: 8),
                                               Text(l10n.checkFolderAccess),
                                             ],
@@ -1340,7 +1401,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                           value: 'unlink_folder',
                                           child: Row(
                                             children: [
-                                              const Icon(Icons.folder_off, size: 20),
+                                              const Icon(Icons.folder_off,
+                                                  size: 20),
                                               const SizedBox(width: 8),
                                               Text('Unlink Folder'),
                                             ],
@@ -1351,9 +1413,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                         value: 'delete',
                                         child: Row(
                                           children: [
-                                            Icon(Icons.delete, size: 20, color: Colors.red),
+                                            Icon(Icons.delete,
+                                                size: 20, color: Colors.red),
                                             SizedBox(width: 8),
-                                            Text('Delete', style: TextStyle(color: Colors.red)),
+                                            Text('Delete',
+                                                style: TextStyle(
+                                                    color: Colors.red)),
                                           ],
                                         ),
                                       ),
@@ -1367,7 +1432,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                     playlist: playlist,
                                     audioService: widget.audioService,
                                     lyricsService: widget.lyricsService,
-                                    translationService: widget.translationService,
+                                    translationService:
+                                        widget.translationService,
                                   ),
                                 ),
                               );
@@ -1406,10 +1472,12 @@ class _CreatePlaylistRefreshDialog extends StatefulWidget {
   });
 
   @override
-  State<_CreatePlaylistRefreshDialog> createState() => _CreatePlaylistRefreshDialogState();
+  State<_CreatePlaylistRefreshDialog> createState() =>
+      _CreatePlaylistRefreshDialogState();
 }
 
-class _CreatePlaylistRefreshDialogState extends State<_CreatePlaylistRefreshDialog> {
+class _CreatePlaylistRefreshDialogState
+    extends State<_CreatePlaylistRefreshDialog> {
   final PlaylistService _playlistService = PlaylistService();
   double _progressValue = 0.0;
   String _progressText = '';
@@ -1475,7 +1543,8 @@ class _CreatePlaylistRefreshDialogState extends State<_CreatePlaylistRefreshDial
               const SizedBox(height: 16),
               Text(
                 widget.l10n.scanningFolder,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               LinearProgressIndicator(value: _progressValue),

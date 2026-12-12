@@ -355,12 +355,7 @@ class ExportImportService {
             continue;
           }
 
-          if (extractMp3 &&
-              (fileNameLower.endsWith('.mp3') ||
-                  fileNameLower.endsWith('.m4a') ||
-                  fileNameLower.endsWith('.wav') ||
-                  fileNameLower.endsWith('.ogg') ||
-                  fileNameLower.endsWith('.flac'))) {
+          if (extractMp3 && isPlayableMediaFile(fileNameLower)) {
             final tempDir = await getTemporaryDirectory();
             final mp3TempPath = path.join(
               tempDir.path,
