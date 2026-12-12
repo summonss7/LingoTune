@@ -9,6 +9,7 @@ import 'package:lingotune/services/database_service.dart';
 import 'package:lingotune/services/folder_config_service.dart';
 import 'package:lingotune/services/playlist_service.dart';
 import 'package:lingotune/services/export_import_service.dart';
+import 'package:lingotune/utils/media_extensions.dart';
 import 'package:uuid/uuid.dart';
 
 class SongImportHelper {
@@ -25,18 +26,17 @@ class SongImportHelper {
     bool isMounted,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    setState(() {
-    });
+    setState(() {});
 
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: kPlayableMediaPickerExtensions,
         allowMultiple: true,
       );
 
       if (result == null || result.files.isEmpty) {
-        setState(() {
-        });
+        setState(() {});
 
         if (isMounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -58,8 +58,7 @@ class SongImportHelper {
       }
 
       if (audioFiles.isEmpty) {
-        setState(() {
-        });
+        setState(() {});
 
         if (isMounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -88,7 +87,9 @@ class SongImportHelper {
         debugPrint('Base name: $baseName');
 
         String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-        final translationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+        final translationFiles = await FolderConfigService.findAllJsonFiles(
+          baseName,
+        );
 
         debugPrint('LRC path found: $lrcPathToSave');
         debugPrint('Translation files found: ${translationFiles.length}');
@@ -104,11 +105,19 @@ class SongImportHelper {
           );
 
           if (action == 'audio_only') {
-            await importAudioOnlyInternal(baseName, audioPath, setState, context, songs, isMounted);
+            await importAudioOnlyInternal(
+              baseName,
+              audioPath,
+              setState,
+              context,
+              songs,
+              isMounted,
+            );
             continue;
           } else {
             lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-            final newTranslationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+            final newTranslationFiles =
+                await FolderConfigService.findAllJsonFiles(baseName);
             if (newTranslationFiles.isNotEmpty) {
               translationFiles.clear();
               translationFiles.addAll(newTranslationFiles);
@@ -126,7 +135,9 @@ class SongImportHelper {
           artist: 'Unknown Artist',
           audioPath: audioPath,
           lrcPath: lrcPathToSave,
-          translationsPath: translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+          translationsPath: translationFiles.isNotEmpty
+              ? translationFiles.first.filePath
+              : null,
           originalLanguage: 'unknown',
           hasLyrics: hasLyrics,
         );
@@ -155,8 +166,7 @@ class SongImportHelper {
         importedCount++;
       }
 
-      setState(() {
-      });
+      setState(() {});
 
       if (isMounted) {
         String message = 'Successfully imported $importedCount song(s)';
@@ -187,8 +197,7 @@ class SongImportHelper {
         }
       }
     } catch (e) {
-      setState(() {
-      });
+      setState(() {});
 
       if (isMounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -285,7 +294,10 @@ class SongImportHelper {
     if (result != null && result.files.isNotEmpty) {
       final filePath = result.files.single.path;
       if (filePath != null) {
-        final success = await FolderConfigService.copyLrcFile(filePath, songName);
+        final success = await FolderConfigService.copyLrcFile(
+          filePath,
+          songName,
+        );
         if (success) {
           debugPrint('LRC file copied successfully');
         } else {
@@ -307,7 +319,10 @@ class SongImportHelper {
     }
   }
 
-  Future<void> copyJsonFilesWithRetry(BuildContext context, String songName) async {
+  Future<void> copyJsonFilesWithRetry(
+    BuildContext context,
+    String songName,
+  ) async {
     debugPrint('=== Selecting JSON files for song: $songName ===');
 
     final l10n = AppLocalizations.of(context)!;
@@ -326,7 +341,10 @@ class SongImportHelper {
       for (final file in result.files) {
         final filePath = file.path;
         if (filePath != null) {
-          final success = await FolderConfigService.copyJsonFile(filePath, songName);
+          final success = await FolderConfigService.copyJsonFile(
+            filePath,
+            songName,
+          );
           if (success) {
             successCount++;
             debugPrint('✓ JSON file copied successfully: $filePath');

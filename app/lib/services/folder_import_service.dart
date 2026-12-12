@@ -11,6 +11,7 @@ import '../services/database_service.dart';
 import '../services/playlist_service.dart';
 import 'folder_config_service.dart';
 import 'export_import_service.dart';
+import '../utils/media_extensions.dart';
 
 class FolderImportProgress {
   final int totalFiles;
@@ -49,8 +50,8 @@ class FolderImportService {
   FolderImportService({
     required DatabaseService databaseService,
     required PlaylistService playlistService,
-  })  : _databaseService = databaseService,
-        _playlistService = playlistService;
+  }) : _databaseService = databaseService,
+       _playlistService = playlistService;
 
   Future<String> _getInternalLyricsDirectory() async {
     final docsDir = await getApplicationDocumentsDirectory();
@@ -69,7 +70,7 @@ class FolderImportService {
           .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
           .replaceAll(' ', '_');
       final targetPath = path.join(internalDir, safeName);
-      
+
       final sourceFile = File(sourcePath);
       final targetFile = File(targetPath);
 
@@ -143,15 +144,20 @@ class FolderImportService {
       await _databaseService.deduplicateSongs();
 
       final files = await musicDir.list().toList();
-      final audioFiles = files.where((f) => f is File && _isAudioFile(f.path)).toList();
+      // Видео тоже идут в треки: плеер играет их аудиодорожку (lingotune-023)
+      final audioFiles = files
+          .where((f) => f is File && isPlayableMediaFile(f.path))
+          .toList();
 
-      onProgress(FolderImportProgress(
-        totalFiles: audioFiles.length,
-        currentFile: 0,
-        foundSongs: 0,
-        currentFileName: 'Scanning files...',
-        progress: 0.0,
-      ));
+      onProgress(
+        FolderImportProgress(
+          totalFiles: audioFiles.length,
+          currentFile: 0,
+          foundSongs: 0,
+          currentFileName: 'Scanning files...',
+          progress: 0.0,
+        ),
+      );
 
       Map<String, List<TranslationFile>>? translationCache;
       if (lyricsFolderPath != null) {
@@ -161,11 +167,14 @@ class FolderImportService {
       final songsToInsert = <Song>[];
       final songToTranslationsMap = <String, List<TranslationFile>>{};
       final playlistSongs = <String, int>{};
-      
+
       final allCurrentSongs = await _databaseService.getAllSongs();
       final existingSongsByPath = <String, Song>{};
       for (final song in allCurrentSongs) {
-        existingSongsByPath[_databaseService.normalizePathForSync(song.audioPath)] = song;
+        existingSongsByPath[_databaseService.normalizePathForSync(
+              song.audioPath,
+            )] =
+            song;
       }
 
       for (int i = 0; i < audioFiles.length; i++) {
@@ -174,9 +183,9 @@ class FolderImportService {
         final file = audioFiles[i];
         final normalizedPath = _databaseService.normalizePathForSync(file.path);
         final fileName = path.basename(file.path);
-        final title = fileName.replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+        final title = stripMediaExtension(fileName);
         final baseName = path.basenameWithoutExtension(file.path);
-        
+
         String? lrcPathToSave;
         List<TranslationFile> translationFiles = [];
         List<String> extractedFilesToDelete = [];
@@ -184,11 +193,15 @@ class FolderImportService {
         final searchDir = lyricsFolderPath ?? musicFolderPath;
         final zipPath = path.join(searchDir, '$baseName.zip');
         final zipFile = File(zipPath);
-        
+
         if (await zipFile.exists()) {
           try {
             debugPrint('Found zip file for $fileName, extracting...');
-            final extracted = await ExportImportService.extractSongArchive(zipPath, searchDir, baseName);
+            final extracted = await ExportImportService.extractSongArchive(
+              zipPath,
+              searchDir,
+              baseName,
+            );
             extractedFilesToDelete.addAll(extracted);
           } catch (e) {
             debugPrint('Failed to extract zip for $fileName: $e');
@@ -196,15 +209,23 @@ class FolderImportService {
         }
 
         // 1. Search for LRC
-        lrcPathToSave = await _findLrcInFolder(searchDir, baseName, extractedFilesToDelete);
-        
+        lrcPathToSave = await _findLrcInFolder(
+          searchDir,
+          baseName,
+          extractedFilesToDelete,
+        );
+
         // 2. Fallbacks for LRC (check global folder)
         if (lrcPathToSave == null) {
-           lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
+          lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
         }
 
         // 3. Find translations using smart match
-        translationFiles = await _findTranslationFiles(baseName, searchDir, lyricsFolderPath);
+        translationFiles = await _findTranslationFiles(
+          baseName,
+          searchDir,
+          lyricsFolderPath,
+        );
 
         final existingSong = existingSongsByPath[normalizedPath];
         final songId = existingSong?.id ?? _generateSongId(file.path);
@@ -224,15 +245,19 @@ class FolderImportService {
           try {
             final persistedPath = await _persistLyricsFile(tf.filePath, songId);
             if (persistedPath != null) {
-              persistedTranslationFiles.add(TranslationFile(
-                filePath: persistedPath,
-                language: tf.language,
-                languageName: tf.languageName,
-                type: tf.type,
-              ));
+              persistedTranslationFiles.add(
+                TranslationFile(
+                  filePath: persistedPath,
+                  language: tf.language,
+                  languageName: tf.languageName,
+                  type: tf.type,
+                ),
+              );
             }
           } catch (e) {
-            debugPrint('Import: Failed to persist translation ${tf.language} for $fileName: $e');
+            debugPrint(
+              'Import: Failed to persist translation ${tf.language} for $fileName: $e',
+            );
           }
         }
         translationFiles = persistedTranslationFiles;
@@ -243,7 +268,9 @@ class FolderImportService {
             final f = File(extractedPath);
             if (await f.exists()) {
               await f.delete();
-              debugPrint('Deleted extracted file during import: $extractedPath');
+              debugPrint(
+                'Deleted extracted file during import: $extractedPath',
+              );
             }
           } catch (e) {
             debugPrint('Error deleting extracted file during import: $e');
@@ -258,10 +285,12 @@ class FolderImportService {
         bool currentLrcIsMissing = false;
         bool currentTransIsMissing = false;
         if (existingSong != null) {
-          if (existingSong.lrcPath != null && !await File(existingSong.lrcPath!).exists()) {
+          if (existingSong.lrcPath != null &&
+              !await File(existingSong.lrcPath!).exists()) {
             currentLrcIsMissing = true;
           }
-          if (existingSong.translationsPath != null && !await File(existingSong.translationsPath!).exists()) {
+          if (existingSong.translationsPath != null &&
+              !await File(existingSong.translationsPath!).exists()) {
             currentTransIsMissing = true;
           }
         }
@@ -272,12 +301,18 @@ class FolderImportService {
           title: title,
           artist: existingSong?.artist ?? 'Unknown Artist',
           audioPath: file.path,
-          lrcPath: lrcPathToSave ?? (currentLrcIsMissing ? null : existingSong?.lrcPath),
-          translationsPath: translationFiles.isNotEmpty 
-            ? translationFiles.first.filePath 
-            : (currentTransIsMissing ? null : existingSong?.translationsPath),
+          lrcPath:
+              lrcPathToSave ??
+              (currentLrcIsMissing ? null : existingSong?.lrcPath),
+          translationsPath: translationFiles.isNotEmpty
+              ? translationFiles.first.filePath
+              : (currentTransIsMissing ? null : existingSong?.translationsPath),
           originalLanguage: existingSong?.originalLanguage ?? 'unknown',
-          hasLyrics: hasLyrics || ((existingSong?.hasLyrics ?? false) && !currentLrcIsMissing && !currentTransIsMissing),
+          hasLyrics:
+              hasLyrics ||
+              ((existingSong?.hasLyrics ?? false) &&
+                  !currentLrcIsMissing &&
+                  !currentTransIsMissing),
           isInLibrary: existingSong?.isInLibrary ?? true,
           // Дата попадания песни в библиотеку не должна сбрасываться при
           // повторном импорте папки: от неё зависит сортировка по дате
@@ -287,22 +322,26 @@ class FolderImportService {
 
         songsToInsert.add(song);
         playlistSongs[song.id] = importedCount;
-        
+
         // Add to local map to prevent duplicates in same batch if duplicate files exist
         existingSongsByPath[normalizedPath] = song;
 
         importedCount++;
         processedFiles++;
 
-        final progress = audioFiles.length > 0 ? processedFiles / audioFiles.length : 1.0;
+        final progress = audioFiles.length > 0
+            ? processedFiles / audioFiles.length
+            : 1.0;
 
-        onProgress(FolderImportProgress(
-          totalFiles: audioFiles.length,
-          currentFile: processedFiles,
-          foundSongs: importedCount,
-          currentFileName: fileName,
-          progress: progress,
-        ));
+        onProgress(
+          FolderImportProgress(
+            totalFiles: audioFiles.length,
+            currentFile: processedFiles,
+            foundSongs: importedCount,
+            currentFileName: fileName,
+            progress: progress,
+          ),
+        );
 
         await Future.delayed(const Duration(milliseconds: 1));
       }
@@ -366,26 +405,33 @@ class FolderImportService {
               final content = await File(f.path).readAsString();
               final data = json.decode(content) as Map<String, dynamic>;
 
-              if (data.containsKey('translations') && data['translations'] != null) {
+              if (data.containsKey('translations') &&
+                  data['translations'] != null) {
                 final translations = data['translations'] as List;
                 if (translations.isNotEmpty) {
                   final translation = translations[0] as Map<String, dynamic>;
-                  final languageCode = translation['language'] as String? ?? 'unknown';
-                  final languageName = translation['languageName'] as String? ?? 'Unknown';
+                  final languageCode =
+                      translation['language'] as String? ?? 'unknown';
+                  final languageName =
+                      translation['languageName'] as String? ?? 'Unknown';
                   final type = translation['type'] as String?;
 
-                  final songName = fileName.replaceAll(RegExp(r'\.json$', caseSensitive: false), '').toLowerCase();
+                  final songName = fileName
+                      .replaceAll(RegExp(r'\.json$', caseSensitive: false), '')
+                      .toLowerCase();
 
                   if (!cache.containsKey(songName)) {
                     cache[songName] = [];
                   }
 
-                  cache[songName]!.add(TranslationFile(
-                    filePath: f.path,
-                    language: languageCode,
-                    languageName: languageName,
-                    type: type,
-                  ));
+                  cache[songName]!.add(
+                    TranslationFile(
+                      filePath: f.path,
+                      language: languageCode,
+                      languageName: languageName,
+                      type: type,
+                    ),
+                  );
                 }
               }
             } catch (e) {
@@ -408,41 +454,41 @@ class FolderImportService {
 
     for (final song in songs) {
       final data = song.toJson()..remove('translations');
-      batch.insert(
-        'songs',
-        data,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('songs', data, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
     await batch.commit(noResult: true);
   }
 
-  Future<void> _batchAddSongsToPlaylist(String playlistId, List<Song> songs) async {
+  Future<void> _batchAddSongsToPlaylist(
+    String playlistId,
+    List<Song> songs,
+  ) async {
     final db = await _databaseService.database;
     final batch = db.batch();
 
     for (int i = 0; i < songs.length; i++) {
-      batch.insert(
-        'playlist_songs',
-        {
-          'playlistId': playlistId,
-          'songId': songs[i].id,
-          'position': i,
-          'addedAt': DateTime.now().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('playlist_songs', {
+        'playlistId': playlistId,
+        'songId': songs[i].id,
+        'position': i,
+        'addedAt': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
     await batch.commit(noResult: true);
 
-    await db.rawUpdate('''
+    await db.rawUpdate(
+      '''
       UPDATE playlists SET songCount = (SELECT COUNT(*) FROM playlist_songs WHERE playlistId = ?) WHERE id = ?
-    ''', [playlistId, playlistId]);
+    ''',
+      [playlistId, playlistId],
+    );
   }
 
-  Future<void> _batchInsertTranslations(Map<String, List<TranslationFile>> songTranslations) async {
+  Future<void> _batchInsertTranslations(
+    Map<String, List<TranslationFile>> songTranslations,
+  ) async {
     final db = await _databaseService.database;
     final batch = db.batch();
 
@@ -451,48 +497,45 @@ class FolderImportService {
       final translations = entry.value;
       for (final tf in translations) {
         final id = 'trans_${songId}_${tf.language}_${tf.type ?? 'default'}';
-        batch.insert(
-          'song_translations',
-          {
-            'id': id,
-            'songId': songId,
-            'language': tf.language,
-            'languageName': tf.languageName,
-            'filePath': tf.filePath,
-            'type': tf.type,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert('song_translations', {
+          'id': id,
+          'songId': songId,
+          'language': tf.language,
+          'languageName': tf.languageName,
+          'filePath': tf.filePath,
+          'type': tf.type,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     }
 
     await batch.commit(noResult: true);
   }
 
-  bool _isAudioFile(String filePath) {
-    final extension = path.extension(filePath).toLowerCase();
-    return ['.mp3', '.wav', '.m4a', '.ogg', '.flac'].contains(extension);
-  }
-
   bool _isSmartMatch(String fileName, String songName) {
     final fName = path.basenameWithoutExtension(fileName).toLowerCase().trim();
     final sName = songName.toLowerCase().trim();
-    
+
     // 1. Exact match
     if (fName == sName) return true;
-    
+
     // 2. Starts with song name
     if (fName.startsWith(sName)) {
       final remainder = fName.substring(sName.length);
-      if (remainder.isEmpty || remainder.startsWith(' ') || remainder.startsWith('-') || remainder.startsWith('_')) {
+      if (remainder.isEmpty ||
+          remainder.startsWith(' ') ||
+          remainder.startsWith('-') ||
+          remainder.startsWith('_')) {
         return true;
       }
     }
-    
+
     // 3. Reverse match
     if (sName.startsWith(fName)) {
       final remainder = sName.substring(fName.length);
-      if (remainder.isEmpty || remainder.startsWith(' ') || remainder.startsWith('(') || remainder.startsWith('-')) {
+      if (remainder.isEmpty ||
+          remainder.startsWith(' ') ||
+          remainder.startsWith('(') ||
+          remainder.startsWith('-')) {
         return true;
       }
     }
@@ -500,16 +543,20 @@ class FolderImportService {
     return false;
   }
 
-  Future<String?> _findLrcInFolder(String folderPath, String baseName, List<String> extractedFiles) async {
+  Future<String?> _findLrcInFolder(
+    String folderPath,
+    String baseName,
+    List<String> extractedFiles,
+  ) async {
     // 1. Try extracted files first
     for (final f in extractedFiles) {
       if (path.extension(f).toLowerCase() == '.lrc') {
         if (_isSmartMatch(path.basename(f), baseName)) {
-           return f;
+          return f;
         }
       }
     }
-    
+
     // 2. Try match in folder
     final dir = Directory(folderPath);
     if (await dir.exists()) {
@@ -522,7 +569,7 @@ class FolderImportService {
         }
       }
     }
-    
+
     return null;
   }
 
@@ -542,9 +589,11 @@ class FolderImportService {
             if (_isSmartMatch(path.basename(f.path), baseName)) {
               final translationFile = await _loadTranslationFile(f.path);
               if (translationFile != null) {
-                final exists = files.any((existing) => 
-                  existing.language == translationFile.language && 
-                  existing.type == translationFile.type);
+                final exists = files.any(
+                  (existing) =>
+                      existing.language == translationFile.language &&
+                      existing.type == translationFile.type,
+                );
                 if (!exists) {
                   files.add(translationFile);
                 }

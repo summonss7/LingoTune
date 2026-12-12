@@ -10,6 +10,7 @@ import 'package:lingotune/services/database_service.dart';
 import 'package:lingotune/services/folder_config_service.dart';
 import 'package:lingotune/services/playlist_service.dart';
 import 'package:lingotune/services/export_import_service.dart';
+import 'package:lingotune/utils/media_extensions.dart';
 
 class PlaylistImportHelper {
   final DatabaseService _databaseService = DatabaseService();
@@ -64,18 +65,17 @@ class PlaylistImportHelper {
   ) async {
     debugPrint('=== Starting importAudioOnly to playlist ===');
 
-    setState(() {
-    });
+    setState(() {});
 
     try {
       final audioResult = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: kPlayableMediaPickerExtensions,
         allowMultiple: true,
       );
 
       if (audioResult == null || audioResult.files.isEmpty) {
-        setState(() {
-        });
+        setState(() {});
         return;
       }
 
@@ -87,8 +87,7 @@ class PlaylistImportHelper {
       }
 
       if (audioFiles.isEmpty) {
-        setState(() {
-        });
+        setState(() {});
         return;
       }
 
@@ -100,7 +99,7 @@ class PlaylistImportHelper {
         debugPrint('Audio path: $audioPath');
 
         final fileName = path.basename(audioPath);
-        final title = fileName.replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+        final title = stripMediaExtension(fileName);
         final baseName = path.basenameWithoutExtension(audioPath);
 
         debugPrint('File name: $fileName');
@@ -108,7 +107,9 @@ class PlaylistImportHelper {
         debugPrint('Title: $title');
 
         String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-        final translationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+        final translationFiles = await FolderConfigService.findAllJsonFiles(
+          baseName,
+        );
 
         debugPrint('LRC path found: $lrcPathToSave');
         debugPrint('Translation files found: ${translationFiles.length}');
@@ -120,7 +121,9 @@ class PlaylistImportHelper {
           artist: 'Unknown Artist',
           audioPath: audioPath,
           lrcPath: lrcPathToSave,
-          translationsPath: translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+          translationsPath: translationFiles.isNotEmpty
+              ? translationFiles.first.filePath
+              : null,
           originalLanguage: 'unknown',
           hasLyrics: hasLyrics,
         );
@@ -149,14 +152,16 @@ class PlaylistImportHelper {
         songs.add(song);
         importedCount++;
         debugPrint('✓ Successfully imported song: ${song.title}');
-        debugPrint('  Translations added: $translationsAdded, Errors: $errorsCount');
+        debugPrint(
+          '  Translations added: $translationsAdded, Errors: $errorsCount',
+        );
       }
 
-      setState(() {
-      });
+      setState(() {});
 
       if (context.mounted) {
-        String message = 'Successfully imported $importedCount song(s) to playlist';
+        String message =
+            'Successfully imported $importedCount song(s) to playlist';
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -167,8 +172,7 @@ class PlaylistImportHelper {
         );
       }
     } catch (e) {
-      setState(() {
-      });
+      setState(() {});
 
       debugPrint('Error in importAudioOnly to playlist: $e');
       debugPrint('Stack trace: ${StackTrace.current}');
@@ -193,20 +197,21 @@ class PlaylistImportHelper {
   ) async {
     debugPrint('=== Starting importSongWithArchive to playlist ===');
 
-    setState(() {
-    });
+    setState(() {});
 
     try {
       debugPrint('Step 1: Select audio file');
       final audioResult = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: kPlayableMediaPickerExtensions,
         allowMultiple: false,
       );
 
-      if (audioResult == null || audioResult.files.isEmpty || audioResult.files.single.path == null) {
+      if (audioResult == null ||
+          audioResult.files.isEmpty ||
+          audioResult.files.single.path == null) {
         debugPrint('No audio file selected');
-        setState(() {
-        });
+        setState(() {});
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -220,7 +225,7 @@ class PlaylistImportHelper {
 
       final audioPath = audioResult.files.single.path!;
       final baseName = path.basenameWithoutExtension(audioPath);
-      final title = path.basename(audioPath).replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+      final title = stripMediaExtension(path.basename(audioPath));
 
       debugPrint('Audio selected: $audioPath');
       debugPrint('Base name: $baseName');
@@ -234,10 +239,11 @@ class PlaylistImportHelper {
         dialogTitle: 'Select ZIP archive with lyrics for "$title"',
       );
 
-      if (zipResult == null || zipResult.files.isEmpty || zipResult.files.single.path == null) {
+      if (zipResult == null ||
+          zipResult.files.isEmpty ||
+          zipResult.files.single.path == null) {
         debugPrint('No ZIP archive selected');
-        setState(() {
-        });
+        setState(() {});
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -262,8 +268,7 @@ class PlaylistImportHelper {
             ),
           );
         }
-        setState(() {
-        });
+        setState(() {});
         return;
       }
 
@@ -287,11 +292,13 @@ class PlaylistImportHelper {
         final fileName = path.basename(filePath);
         debugPrint('Analyzing: $fileName');
 
-        if (fileName.endsWith('.lrc') || fileName.toLowerCase().endsWith('.lrc')) {
+        if (fileName.endsWith('.lrc') ||
+            fileName.toLowerCase().endsWith('.lrc')) {
           lrcPathToSave = filePath;
           lrcFound++;
           debugPrint('✓ Found LRC file: $fileName');
-        } else if (fileName.endsWith('.json') || fileName.toLowerCase().endsWith('.json')) {
+        } else if (fileName.endsWith('.json') ||
+            fileName.toLowerCase().endsWith('.json')) {
           jsonFound++;
           debugPrint('✓ Found JSON file: $fileName');
         }
@@ -306,7 +313,12 @@ class PlaylistImportHelper {
         artist: 'Unknown Artist',
         audioPath: audioPath,
         lrcPath: lrcPathToSave,
-        translationsPath: jsonFound > 0 ? extractedFiles.firstWhere((f) => f.endsWith('.json') || f.toLowerCase().endsWith('.json'), orElse: () => extractedFiles.first) : null,
+        translationsPath: jsonFound > 0
+            ? extractedFiles.firstWhere(
+                (f) => f.endsWith('.json') || f.toLowerCase().endsWith('.json'),
+                orElse: () => extractedFiles.first,
+              )
+            : null,
         originalLanguage: 'unknown',
         hasLyrics: hasLyrics,
       );
@@ -316,8 +328,12 @@ class PlaylistImportHelper {
 
       for (final filePath in extractedFiles) {
         final fileName = path.basename(filePath);
-        if (fileName.endsWith('.json') || fileName.toLowerCase().endsWith('.json')) {
-          final langCode = path.basenameWithoutExtension(fileName).split('_').last;
+        if (fileName.endsWith('.json') ||
+            fileName.toLowerCase().endsWith('.json')) {
+          final langCode = path
+              .basenameWithoutExtension(fileName)
+              .split('_')
+              .last;
           final langName = langCode.toUpperCase();
           try {
             await _databaseService.addTranslationFile(
@@ -336,8 +352,7 @@ class PlaylistImportHelper {
       songs.add(song);
       debugPrint('✓ Successfully imported song: ${song.title}');
 
-      setState(() {
-      });
+      setState(() {});
 
       if (context.mounted) {
         String message = '✓ Imported: "$title"';
@@ -352,8 +367,7 @@ class PlaylistImportHelper {
         );
       }
     } catch (e) {
-      setState(() {
-      });
+      setState(() {});
 
       debugPrint('=== ERROR in importSongWithArchive to playlist ===');
       debugPrint('Error: $e');

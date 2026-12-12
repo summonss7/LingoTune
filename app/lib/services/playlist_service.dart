@@ -10,6 +10,7 @@ import '../models/song.dart';
 import 'database_service.dart';
 import 'folder_config_service.dart';
 import 'export_import_service.dart';
+import '../utils/media_extensions.dart';
 import 'package:uuid/uuid.dart';
 
 class FolderRefreshProgress {
@@ -126,7 +127,10 @@ class PlaylistService {
     await _databaseService.removeSongFromPlaylist(playlistId, songId);
   }
 
-  Future<void> updatePlaylistSongsOrder(String playlistId, List<Song> songs) async {
+  Future<void> updatePlaylistSongsOrder(
+    String playlistId,
+    List<Song> songs,
+  ) async {
     final songIds = songs.map((s) => s.id).toList();
     await _databaseService.updatePlaylistSongsOrder(playlistId, songIds);
   }
@@ -138,7 +142,9 @@ class PlaylistService {
 
   Future<void> createLanguagePlaylist(String language) async {
     final allSongs = await _databaseService.getAllSongs();
-    final filteredSongs = allSongs.where((s) => s.language == language).toList();
+    final filteredSongs = allSongs
+        .where((s) => s.language == language)
+        .toList();
 
     final playlistId = 'lang_${language.toLowerCase()}';
     final existingPlaylist = await getPlaylist(playlistId);
@@ -173,7 +179,11 @@ class PlaylistService {
     return lyricsDir.path;
   }
 
-  Future<String?> _persistLyricsFile(String sourcePath, String songId, String extension) async {
+  Future<String?> _persistLyricsFile(
+    String sourcePath,
+    String songId,
+    String extension,
+  ) async {
     try {
       final internalDir = await _getInternalLyricsDirectory();
       final sourceFileName = path.basename(sourcePath);
@@ -182,7 +192,7 @@ class PlaylistService {
           .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
           .replaceAll(' ', '_');
       final targetPath = path.join(internalDir, safeName);
-      
+
       final sourceFile = File(sourcePath);
       final targetFile = File(targetPath);
 
@@ -266,9 +276,13 @@ class PlaylistService {
       await _databaseService.deduplicateSongs();
 
       // Cache folder files for efficient LRC/JSON search (prevents N*M operations)
-      final Map<String, List<String>> folderFileCache = <String, List<String>>{};
+      final Map<String, List<String>> folderFileCache =
+          <String, List<String>>{};
 
-      Future<void> cacheFolderFiles(String folderPath, {String extension = ''}) async {
+      Future<void> cacheFolderFiles(
+        String folderPath, {
+        String extension = '',
+      }) async {
         final dir = Directory(folderPath);
         if (!await dir.exists()) {
           if (!folderFileCache.containsKey(folderPath)) {
@@ -281,7 +295,9 @@ class PlaylistService {
         final matchedFiles = <String>[];
         for (final f in files) {
           if (f is File) {
-            if (extension.isEmpty || path.extension(f.path).toLowerCase() == extension.toLowerCase()) {
+            if (extension.isEmpty ||
+                path.extension(f.path).toLowerCase() ==
+                    extension.toLowerCase()) {
               matchedFiles.add(f.path);
             }
           }
@@ -289,10 +305,14 @@ class PlaylistService {
 
         if (folderFileCache.containsKey(folderPath)) {
           folderFileCache[folderPath]!.addAll(matchedFiles);
-          debugPrint('📁 Added ${matchedFiles.length} $extension files to existing cache: $folderPath');
+          debugPrint(
+            '📁 Added ${matchedFiles.length} $extension files to existing cache: $folderPath',
+          );
         } else {
           folderFileCache[folderPath] = matchedFiles;
-          debugPrint('📁 Cached ${matchedFiles.length} $extension files from: $folderPath');
+          debugPrint(
+            '📁 Cached ${matchedFiles.length} $extension files from: $folderPath',
+          );
         }
       }
 
@@ -307,19 +327,26 @@ class PlaylistService {
       }
 
       final files = await musicDir.list().toList();
-      final audioFiles = files.where((f) => f is File && _isAudioFile(f.path)).toList();
+      // Видео тоже идут в треки: плеер играет их аудиодорожку (lingotune-023)
+      final audioFiles = files
+          .where((f) => f is File && isPlayableMediaFile(f.path))
+          .toList();
 
-      onProgress(FolderRefreshProgress(
-        totalFiles: audioFiles.length,
-        processedFiles: 0,
-        foundSongs: 0,
-        addedSongs: 0,
-        removedSongs: 0,
-        currentFileName: 'Starting...',
-        progress: 0.0,
-      ));
+      onProgress(
+        FolderRefreshProgress(
+          totalFiles: audioFiles.length,
+          processedFiles: 0,
+          foundSongs: 0,
+          addedSongs: 0,
+          removedSongs: 0,
+          currentFileName: 'Starting...',
+          progress: 0.0,
+        ),
+      );
 
-      final existingSongs = await _databaseService.getSongsInPlaylist(playlist.id);
+      final existingSongs = await _databaseService.getSongsInPlaylist(
+        playlist.id,
+      );
       final existingSongPaths = <String>{};
       for (final song in existingSongs) {
         existingSongPaths.add(song.audioPath);
@@ -332,16 +359,20 @@ class PlaylistService {
       final existingSongsByPath = <String, Song>{};
       for (final song in allCurrentSongs) {
         // Use normalized path for matching map
-        final normalizedPath = _databaseService.normalizePathForSync(song.audioPath);
+        final normalizedPath = _databaseService.normalizePathForSync(
+          song.audioPath,
+        );
         existingSongsByPath[normalizedPath] = song;
       }
 
       for (int i = 0; i < audioFiles.length; i++) {
         final file = audioFiles[i];
-        final normalizedCurrentPath = _databaseService.normalizePathForSync(file.path);
+        final normalizedCurrentPath = _databaseService.normalizePathForSync(
+          file.path,
+        );
         final fileName = path.basename(file.path);
         // ... rest stays ...
-        final title = fileName.replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+        final title = stripMediaExtension(fileName);
         final baseName = path.basenameWithoutExtension(file.path);
 
         String? lrcPathToSave;
@@ -349,7 +380,8 @@ class PlaylistService {
         List<String> extractedFilesToDelete = [];
 
         if (!onlySongs) {
-          final searchDir = playlist.lyricsFolderPath ?? playlist.musicFolderPath!;
+          final searchDir =
+              playlist.lyricsFolderPath ?? playlist.musicFolderPath!;
 
           if (await File(path.join(searchDir, '$baseName.zip')).exists()) {
             try {
@@ -365,15 +397,28 @@ class PlaylistService {
           }
 
           // Case-insensitive search for LRC in searchDir or extracted files
-          lrcPathToSave = await _findLrcInFolder(searchDir, baseName, extractedFilesToDelete, folderFileCache);
+          lrcPathToSave = await _findLrcInFolder(
+            searchDir,
+            baseName,
+            extractedFilesToDelete,
+            folderFileCache,
+          );
 
           if (lrcPathToSave == null) {
-             // Fallback to global/configured lyrics folder if still not found
-             lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
+            // Fallback to global/configured lyrics folder if still not found
+            lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
           }
 
-          translationFiles = await _findTranslationFiles(baseName, searchDir, playlist.lyricsFolderPath, folderFileCache, extractedFilesToDelete);
-          debugPrint('Found ${translationFiles.length} translation files and LRC: ${lrcPathToSave != null} for $baseName');
+          translationFiles = await _findTranslationFiles(
+            baseName,
+            searchDir,
+            playlist.lyricsFolderPath,
+            folderFileCache,
+            extractedFilesToDelete,
+          );
+          debugPrint(
+            'Found ${translationFiles.length} translation files and LRC: ${lrcPathToSave != null} for $baseName',
+          );
         }
 
         final existingSong = existingSongsByPath[normalizedCurrentPath];
@@ -383,7 +428,11 @@ class PlaylistService {
 
         if (lrcPathToSave != null) {
           try {
-            lrcPathToSave = await _persistLyricsFile(lrcPathToSave!, songIdForFiles, '.lrc');
+            lrcPathToSave = await _persistLyricsFile(
+              lrcPathToSave!,
+              songIdForFiles,
+              '.lrc',
+            );
           } catch (e) {
             debugPrint('Failed to persist LRC for $fileName: $e');
             lrcPathToSave = null;
@@ -393,17 +442,25 @@ class PlaylistService {
         List<TranslationFile> persistedTranslationFiles = [];
         for (final tf in translationFiles) {
           try {
-            final persistedPath = await _persistLyricsFile(tf.filePath, songIdForFiles, '.json');
+            final persistedPath = await _persistLyricsFile(
+              tf.filePath,
+              songIdForFiles,
+              '.json',
+            );
             if (persistedPath != null) {
-              persistedTranslationFiles.add(TranslationFile(
-                filePath: persistedPath,
-                language: tf.language,
-                languageName: tf.languageName,
-                type: tf.type,
-              ));
+              persistedTranslationFiles.add(
+                TranslationFile(
+                  filePath: persistedPath,
+                  language: tf.language,
+                  languageName: tf.languageName,
+                  type: tf.type,
+                ),
+              );
             }
           } catch (e) {
-            debugPrint('Failed to persist translation ${tf.language} for $fileName: $e');
+            debugPrint(
+              'Failed to persist translation ${tf.language} for $fileName: $e',
+            );
           }
         }
         translationFiles = persistedTranslationFiles;
@@ -427,24 +484,30 @@ class PlaylistService {
           bool currentLrcIsMissing = false;
           bool currentLrcPathInvalid = false;
           if (existingSong.lrcPath != null) {
-             final lrcFile = File(existingSong.lrcPath!);
-             if (!await lrcFile.exists()) {
-               currentLrcIsMissing = true;
-               debugPrint('⚠ Existing LRC file missing: ${existingSong.lrcPath}');
-             } else {
-               try {
-                 final content = await lrcFile.readAsString();
-                 if (content.trim().isEmpty) {
-                   currentLrcIsMissing = true;
-                   currentLrcPathInvalid = true;
-                   debugPrint('⚠ Existing LRC file is empty: ${existingSong.lrcPath}');
-                 }
-               } catch (e) {
-                 currentLrcIsMissing = true;
-                 currentLrcPathInvalid = true;
-                 debugPrint('⚠ Error reading existing LRC file: ${existingSong.lrcPath} - $e');
-               }
-             }
+            final lrcFile = File(existingSong.lrcPath!);
+            if (!await lrcFile.exists()) {
+              currentLrcIsMissing = true;
+              debugPrint(
+                '⚠ Existing LRC file missing: ${existingSong.lrcPath}',
+              );
+            } else {
+              try {
+                final content = await lrcFile.readAsString();
+                if (content.trim().isEmpty) {
+                  currentLrcIsMissing = true;
+                  currentLrcPathInvalid = true;
+                  debugPrint(
+                    '⚠ Existing LRC file is empty: ${existingSong.lrcPath}',
+                  );
+                }
+              } catch (e) {
+                currentLrcIsMissing = true;
+                currentLrcPathInvalid = true;
+                debugPrint(
+                  '⚠ Error reading existing LRC file: ${existingSong.lrcPath} - $e',
+                );
+              }
+            }
           }
 
           bool currentTransIsMissing = false;
@@ -468,7 +531,8 @@ class PlaylistService {
           }
 
           final prefs = await SharedPreferences.getInstance();
-          final addToLibraryWhenAddingToPlaylist = prefs.getBool('addToLibraryWhenAddingToPlaylist') ?? false;
+          final addToLibraryWhenAddingToPlaylist =
+              prefs.getBool('addToLibraryWhenAddingToPlaylist') ?? false;
 
           final String? finalLrcPath;
           if (lrcPathToSave != null) {
@@ -499,22 +563,36 @@ class PlaylistService {
             coverArtVersion: existingSong.coverArtVersion,
             originalLanguage: existingSong.originalLanguage,
             language: existingSong.language,
-            hasLyrics: hasLyrics || (existingSong.hasLyrics && !currentLrcIsMissing && !currentTransIsMissing),
-            isInLibrary: existingSong.isInLibrary || addToLibraryWhenAddingToPlaylist,
+            hasLyrics:
+                hasLyrics ||
+                (existingSong.hasLyrics &&
+                    !currentLrcIsMissing &&
+                    !currentTransIsMissing),
+            isInLibrary:
+                existingSong.isInLibrary || addToLibraryWhenAddingToPlaylist,
             createdAt: existingSong.createdAt,
           );
 
-          if (currentLrcIsMissing || currentTransIsMissing || currentLrcPathInvalid || currentTransPathInvalid ||
+          if (currentLrcIsMissing ||
+              currentTransIsMissing ||
+              currentLrcPathInvalid ||
+              currentTransPathInvalid ||
               (finalLrcPath != null && finalLrcPath != existingSong.lrcPath) ||
-              (finalTransPath != null && finalTransPath != existingSong.translationsPath) ||
+              (finalTransPath != null &&
+                  finalTransPath != existingSong.translationsPath) ||
               (hasLyrics != existingSong.hasLyrics)) {
-            debugPrint('📝 Updating song record for: ${existingSong.title} (LRC: ${finalLrcPath != null}, Trans: ${finalTransPath != null})');
+            debugPrint(
+              '📝 Updating song record for: ${existingSong.title} (LRC: ${finalLrcPath != null}, Trans: ${finalTransPath != null})',
+            );
             await _databaseService.updateSong(updatedSong);
             needsUpdate = true;
           }
-          
-          final existingTranslations = await _databaseService.getTranslationFiles(existingSong.id);
-          final existingTranslationsSet = existingTranslations.map((t) => '${t['language']}_${t['type'] ?? 'default'}').toSet();
+
+          final existingTranslations = await _databaseService
+              .getTranslationFiles(existingSong.id);
+          final existingTranslationsSet = existingTranslations
+              .map((t) => '${t['language']}_${t['type'] ?? 'default'}')
+              .toSet();
 
           for (final tf in translationFiles) {
             final translationKey = '${tf.language}_${tf.type ?? 'default'}';
@@ -527,7 +605,9 @@ class PlaylistService {
                   tf.filePath,
                   type: tf.type,
                 );
-                debugPrint('Added new translation for existing song: ${tf.languageName}');
+                debugPrint(
+                  'Added new translation for existing song: ${tf.languageName}',
+                );
               } catch (e) {
                 debugPrint('Error adding translation: $e');
               }
@@ -538,7 +618,8 @@ class PlaylistService {
           currentSongPaths.add(file.path);
         } else {
           final prefs = await SharedPreferences.getInstance();
-          final addToLibraryWhenAddingToPlaylist = prefs.getBool('addToLibraryWhenAddingToPlaylist') ?? false;
+          final addToLibraryWhenAddingToPlaylist =
+              prefs.getBool('addToLibraryWhenAddingToPlaylist') ?? false;
 
           final song = Song(
             id: songIdForFiles,
@@ -546,7 +627,9 @@ class PlaylistService {
             artist: 'Unknown Artist',
             audioPath: file.path,
             lrcPath: lrcPathToSave,
-            translationsPath: translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+            translationsPath: translationFiles.isNotEmpty
+                ? translationFiles.first.filePath
+                : null,
             originalLanguage: 'unknown',
             hasLyrics: hasLyrics,
             isInLibrary: addToLibraryWhenAddingToPlaylist,
@@ -555,7 +638,7 @@ class PlaylistService {
           songsToAdd.add(song.id);
           currentSongPaths.add(file.path);
           addedCount++;
-          
+
           // Add to local map to prevent duplicates if path is found again (e.g. case sync issues)
           existingSongsByPath[normalizedCurrentPath] = song;
 
@@ -574,16 +657,20 @@ class PlaylistService {
           }
         }
 
-        final progress = audioFiles.length > 0 ? (i + 1) / audioFiles.length : 1.0;
-        onProgress(FolderRefreshProgress(
-          totalFiles: audioFiles.length,
-          processedFiles: i + 1,
-          foundSongs: i + 1,
-          addedSongs: addedCount,
-          removedSongs: 0,
-          currentFileName: fileName,
-          progress: progress,
-        ));
+        final progress = audioFiles.length > 0
+            ? (i + 1) / audioFiles.length
+            : 1.0;
+        onProgress(
+          FolderRefreshProgress(
+            totalFiles: audioFiles.length,
+            processedFiles: i + 1,
+            foundSongs: i + 1,
+            addedSongs: addedCount,
+            removedSongs: 0,
+            currentFileName: fileName,
+            progress: progress,
+          ),
+        );
 
         await Future.delayed(const Duration(milliseconds: 1));
       }
@@ -592,31 +679,31 @@ class PlaylistService {
       // clearPlaylistSongs стирает все связи — запоминаем прежние даты и
       // переносим их при пере-вставке, чтобы сортировка «Новые» не
       // сбрасывалась при каждом обновлении папки; новым песням — сейчас.
-      final previousAddedDates = await _databaseService.getPlaylistSongAddedDates(playlist.id);
+      final previousAddedDates = await _databaseService
+          .getPlaylistSongAddedDates(playlist.id);
 
       await _databaseService.clearPlaylistSongs(playlist.id);
 
       final addedNowIso = DateTime.now().toIso8601String();
       final batch = (await _databaseService.database).batch();
       for (int i = 0; i < songsToAdd.length; i++) {
-        batch.insert(
-          'playlist_songs',
-          {
-            'playlistId': playlist.id,
-            'songId': songsToAdd[i],
-            'position': i,
-            'addedAt': previousAddedDates[songsToAdd[i]] ?? addedNowIso,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert('playlist_songs', {
+          'playlistId': playlist.id,
+          'songId': songsToAdd[i],
+          'position': i,
+          'addedAt': previousAddedDates[songsToAdd[i]] ?? addedNowIso,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
 
-      await (await _databaseService.database).rawUpdate('''
+      await (await _databaseService.database).rawUpdate(
+        '''
         UPDATE playlists
         SET songCount = ?
         WHERE id = ?
-      ''', [songsToAdd.length, playlist.id]);
+      ''',
+        [songsToAdd.length, playlist.id],
+      );
 
       removedCount = existingSongPaths.length - currentSongPaths.length;
       removedCount = removedCount > 0 ? removedCount : 0;
@@ -637,31 +724,32 @@ class PlaylistService {
     }
   }
 
-  bool _isAudioFile(String filePath) {
-    final extension = path.extension(filePath).toLowerCase();
-    return ['.mp3', '.wav', '.m4a', '.ogg', '.flac'].contains(extension);
-  }
-
   bool _isSmartMatch(String fileName, String songName) {
     final fName = path.basenameWithoutExtension(fileName).toLowerCase().trim();
     final sName = songName.toLowerCase().trim();
-    
+
     // 1. Exact match
     if (fName == sName) return true;
-    
+
     // 2. Starts with song name (e.g. "Song - En.json" matches "Song")
     if (fName.startsWith(sName)) {
       final remainder = fName.substring(sName.length);
       // Ensure we don't match "Songs" for "Song" - only if followed by separator
-      if (remainder.isEmpty || remainder.startsWith(' ') || remainder.startsWith('-') || remainder.startsWith('_')) {
+      if (remainder.isEmpty ||
+          remainder.startsWith(' ') ||
+          remainder.startsWith('-') ||
+          remainder.startsWith('_')) {
         return true;
       }
     }
-    
+
     // 3. Reverse match (e.g. "Song.json" matches "Song (Live)")
     if (sName.startsWith(fName)) {
       final remainder = sName.substring(fName.length);
-      if (remainder.isEmpty || remainder.startsWith(' ') || remainder.startsWith('(') || remainder.startsWith('-')) {
+      if (remainder.isEmpty ||
+          remainder.startsWith(' ') ||
+          remainder.startsWith('(') ||
+          remainder.startsWith('-')) {
         return true;
       }
     }
@@ -685,12 +773,16 @@ class PlaylistService {
           final translationFile = await _loadTranslationFile(filePath);
           if (translationFile != null) {
             // Avoid duplicates by language+type
-            final exists = files.any((existing) =>
-              existing.language == translationFile.language &&
-              existing.type == translationFile.type);
+            final exists = files.any(
+              (existing) =>
+                  existing.language == translationFile.language &&
+                  existing.type == translationFile.type,
+            );
             if (!exists) {
               files.add(translationFile);
-              debugPrint('✓ Found translation from ZIP: ${translationFile.languageName} for $baseName');
+              debugPrint(
+                '✓ Found translation from ZIP: ${translationFile.languageName} for $baseName',
+              );
             }
           }
         }
@@ -708,12 +800,16 @@ class PlaylistService {
             final translationFile = await _loadTranslationFile(filePath);
             if (translationFile != null) {
               // Avoid duplicates by language+type
-              final exists = files.any((existing) =>
-                existing.language == translationFile.language &&
-                existing.type == translationFile.type);
+              final exists = files.any(
+                (existing) =>
+                    existing.language == translationFile.language &&
+                    existing.type == translationFile.type,
+              );
               if (!exists) {
                 files.add(translationFile);
-                debugPrint('✓ Found translation from cache: ${translationFile.languageName} for $baseName');
+                debugPrint(
+                  '✓ Found translation from cache: ${translationFile.languageName} for $baseName',
+                );
               }
             }
           }
@@ -731,12 +827,17 @@ class PlaylistService {
     return files;
   }
 
-  Future<String?> _findLrcInFolder(String folderPath, String baseName, List<String> extractedFiles, Map<String, List<String>> folderCache) async {
+  Future<String?> _findLrcInFolder(
+    String folderPath,
+    String baseName,
+    List<String> extractedFiles,
+    Map<String, List<String>> folderCache,
+  ) async {
     // 1. Try extracted files first
     for (final f in extractedFiles) {
       if (path.extension(f).toLowerCase() == '.lrc') {
         if (_isSmartMatch(path.basename(f), baseName)) {
-           return f;
+          return f;
         }
       }
     }

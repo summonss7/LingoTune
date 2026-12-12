@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as path;
 import '../models/song.dart';
 import '../models/playlist.dart';
+import '../utils/media_extensions.dart';
 
 class DatabaseService {
   static final DatabaseService _instance = DatabaseService._internal();
@@ -20,11 +21,11 @@ class DatabaseService {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    
+
     if (_databaseCompleter != null) {
       return _databaseCompleter!.future;
     }
-    
+
     _databaseCompleter = Completer<Database>();
     try {
       _database = await _initDatabase();
@@ -48,9 +49,9 @@ class DatabaseService {
       try {
         return await openDatabase(
           databasePath,
-      version: 12,
+          version: 12,
           onCreate: (db, version) async {
-        await db.execute('''
+            await db.execute('''
           CREATE TABLE songs (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
@@ -69,7 +70,7 @@ class DatabaseService {
           )
         ''');
 
-        await db.execute('''
+            await db.execute('''
           CREATE TABLE song_translations (
             id TEXT PRIMARY KEY,
             songId TEXT NOT NULL,
@@ -82,7 +83,7 @@ class DatabaseService {
           )
         ''');
 
-        await db.execute('''
+            await db.execute('''
           CREATE TABLE playlists (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
@@ -97,7 +98,7 @@ class DatabaseService {
           )
         ''');
 
-        await db.execute('''
+            await db.execute('''
           CREATE TABLE playlist_songs (
             playlistId TEXT,
             songId TEXT,
@@ -109,13 +110,13 @@ class DatabaseService {
           )
         ''');
 
-        await _insertDefaultPlaylists(db);
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          await db.execute('ALTER TABLE songs ADD COLUMN language TEXT');
+            await _insertDefaultPlaylists(db);
+          },
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute('ALTER TABLE songs ADD COLUMN language TEXT');
 
-          await db.execute('''
+              await db.execute('''
             CREATE TABLE IF NOT EXISTS playlists (
               id TEXT PRIMARY KEY,
               name TEXT NOT NULL,
@@ -126,7 +127,7 @@ class DatabaseService {
             )
           ''');
 
-          await db.execute('''
+              await db.execute('''
             CREATE TABLE IF NOT EXISTS playlist_songs (
               playlistId TEXT,
               songId TEXT,
@@ -137,15 +138,17 @@ class DatabaseService {
             )
           ''');
 
-          await _insertDefaultPlaylists(db);
-        }
+              await _insertDefaultPlaylists(db);
+            }
 
-        if (oldVersion < 3) {
-          await db.execute('ALTER TABLE playlists ADD COLUMN songCount INTEGER DEFAULT 0');
-        }
+            if (oldVersion < 3) {
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN songCount INTEGER DEFAULT 0',
+              );
+            }
 
-        if (oldVersion < 4) {
-          await db.execute('''
+            if (oldVersion < 4) {
+              await db.execute('''
             CREATE TABLE IF NOT EXISTS song_translations (
               id TEXT PRIMARY KEY,
               songId TEXT NOT NULL,
@@ -157,99 +160,114 @@ class DatabaseService {
               FOREIGN KEY (songId) REFERENCES songs(id) ON DELETE CASCADE
             )
           ''');
-        }
+            }
 
-        if (oldVersion < 5) {
-          await db.execute('ALTER TABLE songs ADD COLUMN selectedLanguage TEXT');
-        }
+            if (oldVersion < 5) {
+              await db.execute(
+                'ALTER TABLE songs ADD COLUMN selectedLanguage TEXT',
+              );
+            }
 
-        if (oldVersion < 6) {
-          await db.execute('ALTER TABLE songs ADD COLUMN coverArtPath TEXT');
-        }
+            if (oldVersion < 6) {
+              await db.execute(
+                'ALTER TABLE songs ADD COLUMN coverArtPath TEXT',
+              );
+            }
 
-        if (oldVersion < 7) {
-          await db.execute('ALTER TABLE playlists ADD COLUMN musicFolderPath TEXT');
-          await db.execute('ALTER TABLE playlists ADD COLUMN lyricsFolderPath TEXT');
-        }
+            if (oldVersion < 7) {
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN musicFolderPath TEXT',
+              );
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN lyricsFolderPath TEXT',
+              );
+            }
 
-        if (oldVersion < 8) {
-          await db.execute('ALTER TABLE songs ADD COLUMN coverArtVersion INTEGER DEFAULT 0');
-        }
+            if (oldVersion < 8) {
+              await db.execute(
+                'ALTER TABLE songs ADD COLUMN coverArtVersion INTEGER DEFAULT 0',
+              );
+            }
 
-        if (oldVersion < 9) {
-          await db.execute('ALTER TABLE playlists ADD COLUMN coverArtPath TEXT');
-          await db.execute('ALTER TABLE playlists ADD COLUMN coverArtVersion INTEGER DEFAULT 0');
-        }
+            if (oldVersion < 9) {
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN coverArtPath TEXT',
+              );
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN coverArtVersion INTEGER DEFAULT 0',
+              );
+            }
 
-        if (oldVersion < 10) {
-          await db.execute('ALTER TABLE songs ADD COLUMN hasLyrics INTEGER DEFAULT 1');
+            if (oldVersion < 10) {
+              await db.execute(
+                'ALTER TABLE songs ADD COLUMN hasLyrics INTEGER DEFAULT 1',
+              );
 
-          await db.execute('''
+              await db.execute('''
             UPDATE songs
             SET hasLyrics = CASE
               WHEN lrcPath IS NOT NULL AND lrcPath != '' THEN 1
               ELSE 0
             END
           ''');
-        }
+            }
 
-        if (oldVersion < 11) {
-          await db.execute('ALTER TABLE songs ADD COLUMN isInLibrary INTEGER DEFAULT 1');
-        }
+            if (oldVersion < 11) {
+              await db.execute(
+                'ALTER TABLE songs ADD COLUMN isInLibrary INTEGER DEFAULT 1',
+              );
+            }
 
-        if (oldVersion < 12) {
-          // Дата добавления песни в плейлист — живёт на связи, а не на песне
-          // (lingotune-021). Существующим связям проставляем дату попадания
-          // песни в библиотеку — лучшее доступное приближение для бэкфилла.
-          await db.execute('ALTER TABLE playlist_songs ADD COLUMN addedAt TEXT');
-          await db.execute('''
+            if (oldVersion < 12) {
+              // Дата добавления песни в плейлист — живёт на связи, а не на песне
+              // (lingotune-021). Существующим связям проставляем дату попадания
+              // песни в библиотеку — лучшее доступное приближение для бэкфилла.
+              await db.execute(
+                'ALTER TABLE playlist_songs ADD COLUMN addedAt TEXT',
+              );
+              await db.execute('''
             UPDATE playlist_songs
             SET addedAt = (SELECT s.createdAt FROM songs s WHERE s.id = playlist_songs.songId)
           ''');
-        }
-      },
-    );
+            }
+          },
+        );
       } on DatabaseException catch (e) {
         final errorStr = e.toString().toLowerCase();
-        if (errorStr.contains('database is locked') || errorStr.contains('code 5')) {
+        if (errorStr.contains('database is locked') ||
+            errorStr.contains('code 5')) {
           retryCount++;
-          debugPrint('Database locked during init, retrying ($retryCount/$maxRetries)...');
+          debugPrint(
+            'Database locked during init, retrying ($retryCount/$maxRetries)...',
+          );
           await Future.delayed(Duration(milliseconds: 100 * retryCount));
         } else {
           rethrow;
         }
       }
     }
-    
+
     throw Exception('Failed to initialize database after $maxRetries retries');
   }
 
   Future<void> _insertDefaultPlaylists(Database db) async {
     final now = DateTime.now().toIso8601String();
 
-    await db.insert(
-      'playlists',
-      {
-        'id': 'all_songs',
-        'name': 'All Songs',
-        'icon': 'library_music',
-        'isSystem': 1,
-        'createdAt': now,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await db.insert('playlists', {
+      'id': 'all_songs',
+      'name': 'All Songs',
+      'icon': 'library_music',
+      'isSystem': 1,
+      'createdAt': now,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-    await db.insert(
-      'playlists',
-      {
-        'id': 'favorites',
-        'name': 'Favorites',
-        'icon': 'favorite',
-        'isSystem': 1,
-        'createdAt': now,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await db.insert('playlists', {
+      'id': 'favorites',
+      'name': 'Favorites',
+      'icon': 'favorite',
+      'isSystem': 1,
+      'createdAt': now,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<bool> insertSong(Song song) async {
@@ -318,7 +336,10 @@ class DatabaseService {
     final hasLyrics = hasLyricsValue == 1 || hasLyricsValue == true;
 
     final isInLibraryValue = maps[0]['isInLibrary'];
-    final isInLibrary = isInLibraryValue == null || isInLibraryValue == 1 || isInLibraryValue == true;
+    final isInLibrary =
+        isInLibraryValue == null ||
+        isInLibraryValue == 1 ||
+        isInLibraryValue == true;
 
     return Song(
       id: maps[0]['id'] as String,
@@ -349,11 +370,7 @@ class DatabaseService {
 
   Future<void> deleteSong(String id) async {
     final db = await database;
-    await db.delete(
-      'songs',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete('songs', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> deleteAllSongs() async {
@@ -369,8 +386,10 @@ class DatabaseService {
 
   Future<List<Playlist>> getAllPlaylists() async {
     final db = await database;
-    final List<Map<String, dynamic>> maps =
-        await db.query('playlists', orderBy: 'createdAt ASC');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'playlists',
+      orderBy: 'createdAt ASC',
+    );
 
     return List.generate(maps.length, (i) {
       return Playlist(
@@ -433,22 +452,21 @@ class DatabaseService {
 
   Future<void> deletePlaylist(String id) async {
     final db = await database;
-    await db.delete(
-      'playlists',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete('playlists', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<List<Song>> getSongsInPlaylist(String playlistId) async {
     final db = await database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      '''
       SELECT s.*, COALESCE(ps.addedAt, s.createdAt) AS playlistAddedAt
       FROM songs s
       INNER JOIN playlist_songs ps ON s.id = ps.songId
       WHERE ps.playlistId = ?
       ORDER BY ps.position
-    ''', [playlistId]);
+    ''',
+      [playlistId],
+    );
 
     return List.generate(maps.length, (i) {
       final hasLyricsValue = maps[i]['hasLyrics'];
@@ -478,7 +496,9 @@ class DatabaseService {
   /// (lingotune-021). Нужны сервису синхронизации папки, чтобы при
   /// пере-вставке связей не стирать даты: clearPlaylistSongs удаляет
   /// все строки playlist_songs плейлиста.
-  Future<Map<String, String>> getPlaylistSongAddedDates(String playlistId) async {
+  Future<Map<String, String>> getPlaylistSongAddedDates(
+    String playlistId,
+  ) async {
     final db = await database;
     final rows = await db.query(
       'playlist_songs',
@@ -501,27 +521,29 @@ class DatabaseService {
     );
 
     if (existing.isEmpty) {
-      final maxPosition = await db.rawQuery('''
+      final maxPosition = await db.rawQuery(
+        '''
         SELECT MAX(position) as maxPos FROM playlist_songs
         WHERE playlistId = ?
-      ''', [playlistId]);
+      ''',
+        [playlistId],
+      );
 
       final position = (maxPosition[0]['maxPos'] as int? ?? 0) + 1;
 
-      await db.insert(
-        'playlist_songs',
-        {
-          'playlistId': playlistId,
-          'songId': songId,
-          'position': position,
-          'addedAt': DateTime.now().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert('playlist_songs', {
+        'playlistId': playlistId,
+        'songId': songId,
+        'position': position,
+        'addedAt': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-      await db.rawUpdate('''
+      await db.rawUpdate(
+        '''
         UPDATE playlists SET songCount = songCount + 1 WHERE id = ?
-      ''', [playlistId]);
+      ''',
+        [playlistId],
+      );
     }
   }
 
@@ -533,9 +555,12 @@ class DatabaseService {
       whereArgs: [playlistId, songId],
     );
 
-    await db.rawUpdate('''
+    await db.rawUpdate(
+      '''
       UPDATE playlists SET songCount = songCount - 1 WHERE id = ? AND songCount > 0
-    ''', [playlistId]);
+    ''',
+      [playlistId],
+    );
   }
 
   /// Быстрая проверка вхождения песни в плейлист (без загрузки всего списка).
@@ -556,16 +581,22 @@ class DatabaseService {
       whereArgs: [playlistId],
     );
 
-    await db.rawUpdate('''
+    await db.rawUpdate(
+      '''
       UPDATE playlists
       SET songCount = 0
       WHERE id = ?
-    ''', [playlistId]);
+    ''',
+      [playlistId],
+    );
 
     debugPrint('Cleared all songs from playlist: $playlistId');
   }
 
-  Future<void> updatePlaylistSongsOrder(String playlistId, List<String> songIds) async {
+  Future<void> updatePlaylistSongsOrder(
+    String playlistId,
+    List<String> songIds,
+  ) async {
     final db = await database;
     final batch = db.batch();
 
@@ -583,10 +614,13 @@ class DatabaseService {
 
   Future<int> getPlaylistSongCount(String playlistId) async {
     final db = await database;
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT COUNT(*) as count FROM playlist_songs
       WHERE playlistId = ?
-    ''', [playlistId]);
+    ''',
+      [playlistId],
+    );
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
@@ -609,7 +643,7 @@ class DatabaseService {
     debugPrint('Files to update: ${fileNameToPathMap.length}');
 
     for (final entry in fileNameToPathMap.entries) {
-      final fileName = entry.key.toLowerCase().replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+      final fileName = stripMediaExtension(entry.key.toLowerCase());
       final newPath = entry.value;
 
       final fileNameEscaped = fileName.replaceAll(RegExp(r"[\\%_']"), r"\\$0");
@@ -632,17 +666,17 @@ class DatabaseService {
     return updatedCount;
   }
 
-  Future<void> mergeDatabase(String importedDbPath, {String? newFolderPath}) async {
+  Future<void> mergeDatabase(
+    String importedDbPath, {
+    String? newFolderPath,
+  }) async {
     debugPrint('=== Merging database from: $importedDbPath ===');
     debugPrint('Rebase paths to: $newFolderPath');
 
     Database? importedDb;
     try {
       final db = await database;
-      importedDb = await openDatabase(
-        importedDbPath,
-        readOnly: true,
-      );
+      importedDb = await openDatabase(importedDbPath, readOnly: true);
 
       await db.transaction((txn) async {
         final importedSongs = await importedDb!.query('songs');
@@ -657,29 +691,44 @@ class DatabaseService {
 
           if (existingSong.isEmpty) {
             Map<String, dynamic> songToInsert = Map.from(songMap);
-            
+
             if (newFolderPath != null) {
               final audioPath = songToInsert['audioPath'] as String;
-              songToInsert['audioPath'] = path.join(newFolderPath, path.basename(audioPath));
-              
+              songToInsert['audioPath'] = path.join(
+                newFolderPath,
+                path.basename(audioPath),
+              );
+
               final lrcPath = songToInsert['lrcPath'] as String?;
               if (lrcPath != null && lrcPath.isNotEmpty) {
-                songToInsert['lrcPath'] = path.join(newFolderPath, path.basename(lrcPath));
+                songToInsert['lrcPath'] = path.join(
+                  newFolderPath,
+                  path.basename(lrcPath),
+                );
               }
-              
+
               final coverArtPath = songToInsert['coverArtPath'] as String?;
               if (coverArtPath != null && coverArtPath.isNotEmpty) {
-                songToInsert['coverArtPath'] = path.join(newFolderPath, path.basename(coverArtPath));
+                songToInsert['coverArtPath'] = path.join(
+                  newFolderPath,
+                  path.basename(coverArtPath),
+                );
               }
             }
 
-            await txn.insert('songs', songToInsert, conflictAlgorithm: ConflictAlgorithm.replace);
+            await txn.insert(
+              'songs',
+              songToInsert,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
             debugPrint('Added new song: ${songToInsert['title']}');
           }
         }
 
         // 2. Merge song_translations
-        final importedTranslations = await importedDb!.query('song_translations');
+        final importedTranslations = await importedDb!.query(
+          'song_translations',
+        );
         for (final transMap in importedTranslations) {
           final transId = transMap['id'] as String;
           final existingTrans = await txn.query(
@@ -690,13 +739,20 @@ class DatabaseService {
 
           if (existingTrans.isEmpty) {
             Map<String, dynamic> transToInsert = Map.from(transMap);
-            
+
             if (newFolderPath != null) {
               final filePath = transToInsert['filePath'] as String;
-              transToInsert['filePath'] = path.join(newFolderPath, path.basename(filePath));
+              transToInsert['filePath'] = path.join(
+                newFolderPath,
+                path.basename(filePath),
+              );
             }
-            
-            await txn.insert('song_translations', transToInsert, conflictAlgorithm: ConflictAlgorithm.replace);
+
+            await txn.insert(
+              'song_translations',
+              transToInsert,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
           }
         }
 
@@ -713,25 +769,34 @@ class DatabaseService {
 
           if (existingPlaylist.isEmpty) {
             Map<String, dynamic> playlistToInsert = Map.from(playlistMap);
-            
+
             if (newFolderPath != null) {
-              final musicFolder = playlistToInsert['musicFolderPath'] as String?;
+              final musicFolder =
+                  playlistToInsert['musicFolderPath'] as String?;
               if (musicFolder != null && musicFolder.isNotEmpty) {
                 playlistToInsert['musicFolderPath'] = newFolderPath;
               }
-              
-              final lyricsFolder = playlistToInsert['lyricsFolderPath'] as String?;
+
+              final lyricsFolder =
+                  playlistToInsert['lyricsFolderPath'] as String?;
               if (lyricsFolder != null && lyricsFolder.isNotEmpty) {
                 playlistToInsert['lyricsFolderPath'] = newFolderPath;
               }
-              
+
               final coverArtPath = playlistToInsert['coverArtPath'] as String?;
               if (coverArtPath != null && coverArtPath.isNotEmpty) {
-                playlistToInsert['coverArtPath'] = path.join(newFolderPath, path.basename(coverArtPath));
+                playlistToInsert['coverArtPath'] = path.join(
+                  newFolderPath,
+                  path.basename(coverArtPath),
+                );
               }
             }
 
-            await txn.insert('playlists', playlistToInsert, conflictAlgorithm: ConflictAlgorithm.replace);
+            await txn.insert(
+              'playlists',
+              playlistToInsert,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
             debugPrint('Added new playlist: ${playlistToInsert['name']}');
           }
         }
@@ -750,11 +815,14 @@ class DatabaseService {
           );
 
           if (existing.isEmpty) {
-            await txn.insert('playlist_songs', psMap, conflictAlgorithm: ConflictAlgorithm.replace);
+            await txn.insert(
+              'playlist_songs',
+              psMap,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
           }
         }
       });
-
     } catch (e) {
       debugPrint('Error merging database: $e');
       try {
@@ -766,24 +834,26 @@ class DatabaseService {
     debugPrint('Database merge completed');
   }
 
-  Future<void> addTranslationFile(String songId, String language, String languageName, String filePath, {String? type}) async {
+  Future<void> addTranslationFile(
+    String songId,
+    String language,
+    String languageName,
+    String filePath, {
+    String? type,
+  }) async {
     final db = await database;
     final id = '${songId}_${language}_${type ?? 'default'}';
     final now = DateTime.now().toIso8601String();
 
-    await db.insert(
-      'song_translations',
-      {
-        'id': id,
-        'songId': songId,
-        'language': language,
-        'languageName': languageName,
-        'filePath': filePath,
-        'type': type,
-        'createdAt': now,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('song_translations', {
+      'id': id,
+      'songId': songId,
+      'language': language,
+      'languageName': languageName,
+      'filePath': filePath,
+      'type': type,
+      'createdAt': now,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     debugPrint('Added translation: $languageName for song $songId');
   }
@@ -801,7 +871,11 @@ class DatabaseService {
     return maps;
   }
 
-  Future<void> removeTranslationFile(String songId, String language, {String? type}) async {
+  Future<void> removeTranslationFile(
+    String songId,
+    String language, {
+    String? type,
+  }) async {
     final db = await database;
 
     String whereClause = 'songId = ? AND language = ?';
@@ -836,10 +910,13 @@ class DatabaseService {
 
   Future<int> getTranslationCount(String songId) async {
     final db = await database;
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT COUNT(*) as count FROM song_translations
       WHERE songId = ?
-    ''', [songId]);
+    ''',
+      [songId],
+    );
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
@@ -871,15 +948,15 @@ class DatabaseService {
 
   Future<void> clearAllSelectedLanguages() async {
     final db = await database;
-    final count = await db.update(
-      'songs',
-      {'selectedLanguage': null},
-      where: 'selectedLanguage IS NOT NULL',
-    );
+    final count = await db.update('songs', {
+      'selectedLanguage': null,
+    }, where: 'selectedLanguage IS NOT NULL');
     debugPrint('Cleared selected languages for $count songs');
   }
 
-  static Future<List<Song>> insertBatchSongs(List<Map<String, dynamic>> songsData) async {
+  static Future<List<Song>> insertBatchSongs(
+    List<Map<String, dynamic>> songsData,
+  ) async {
     // Раньше метод открывал собственное соединение к БД через openDatabase(...)
     // параллельно singleton-у. На Android sqflite держит одно соединение на
     // файл — второй openDatabase мог вызвать SQLITE_BUSY («database is
@@ -890,7 +967,11 @@ class DatabaseService {
     await db.transaction((txn) async {
       final batch = txn.batch();
       for (final songData in songsData) {
-        batch.insert('songs', songData, conflictAlgorithm: ConflictAlgorithm.replace);
+        batch.insert(
+          'songs',
+          songData,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       await batch.commit(noResult: true);
     });
@@ -917,18 +998,26 @@ class DatabaseService {
     });
   }
 
-  static Future<void> addBatchSongsToPlaylist(String playlistId, List<String> songIds) async {
+  static Future<void> addBatchSongsToPlaylist(
+    String playlistId,
+    List<String> songIds,
+  ) async {
     // См. комментарий в insertBatchSongs: используем singleton-соединение,
     // а не отдельный openDatabase — иначе получали гонку «database is locked»
     // при параллельном доступе к lingotune.db.
     final db = await _instance.database;
 
     await db.transaction((txn) async {
-      final maxPositionResult = await txn.rawQuery('''
+      final maxPositionResult = await txn.rawQuery(
+        '''
         SELECT MAX(position) as maxPos FROM playlist_songs
         WHERE playlistId = ?
-      ''', [playlistId]);
-      final maxPosition = (maxPositionResult.isNotEmpty && maxPositionResult[0]['maxPos'] != null)
+      ''',
+        [playlistId],
+      );
+      final maxPosition =
+          (maxPositionResult.isNotEmpty &&
+              maxPositionResult[0]['maxPos'] != null)
           ? (maxPositionResult[0]['maxPos'] as int? ?? 0) + 1
           : 1;
 
@@ -946,10 +1035,10 @@ class DatabaseService {
 
   String normalizePathForSync(String rawPath) {
     if (rawPath.isEmpty) return rawPath;
-    
+
     // Standardize slashes and lowercase
     String norm = path.normalize(rawPath).toLowerCase().replaceAll('\\', '/');
-    
+
     // Remove common Android root stems for consistent matching across different symlinks
     final stems = [
       '/storage/emulated/0/',
@@ -957,7 +1046,7 @@ class DatabaseService {
       '/mnt/sdcard/',
       '/data/media/0/',
     ];
-    
+
     for (final stem in stems) {
       final stemLower = stem.toLowerCase();
       if (norm.startsWith(stemLower)) {
@@ -965,12 +1054,12 @@ class DatabaseService {
         break;
       }
     }
-    
+
     // Strip leading slash if any after stem removal
     if (norm.startsWith('/')) {
       norm = norm.substring(1);
     }
-    
+
     return norm;
   }
 
@@ -979,8 +1068,11 @@ class DatabaseService {
     final db = await database;
     try {
       debugPrint('🔍 Starting song deduplication...');
-      final List<Map<String, dynamic>> allSongs = await db.query('songs', columns: ['id', 'audioPath', 'createdAt']);
-      
+      final List<Map<String, dynamic>> allSongs = await db.query(
+        'songs',
+        columns: ['id', 'audioPath', 'createdAt'],
+      );
+
       final Map<String, List<Map<String, dynamic>>> pathMap = {};
       for (final song in allSongs) {
         final normalized = normalizePathForSync(song['audioPath'] as String);
@@ -989,64 +1081,77 @@ class DatabaseService {
         }
         pathMap[normalized]!.add(song);
       }
-      
+
       int deletedCount = 0;
       await db.transaction((txn) async {
         for (final entry in pathMap.entries) {
           final records = entry.value;
           if (records.length > 1) {
             // Sort by creation date to keep the oldest one
-            records.sort((a, b) => (a['createdAt'] as String).compareTo(b['createdAt'] as String));
-            
-      final keepId = records[0]['id'] as String;
-      final keepCreatedAt = records[0]['createdAt'] as String;
-      final duplicates = records.skip(1).toList();
-
-      for (final duplicate in duplicates) {
-        final otherId = duplicate['id'] as String;
-        final otherCreatedAt = duplicate['createdAt'] as String;
-        debugPrint('♻️ Merging duplicate song: $otherId -> $keepId');
-
-        // Оба дубля могли лежать в одном плейлисте: при слиянии выживает
-        // связь старой строки, а свежая — с датой сегодняшнего добавления —
-        // гибнет (lingotune-021). Переносим на выжившую связь более свежую
-        // из дат, иначе повторно закинутый сегодня файл после дедупликации
-        // снова опускается вниз при сортировке «Новые».
-        final duplicateLinks = await txn.query(
-          'playlist_songs',
-          where: 'songId = ?',
-          whereArgs: [otherId],
-        );
-        for (final dupLink in duplicateLinks) {
-          final playlistId = dupLink['playlistId'] as String;
-          final keepLinks = await txn.query(
-            'playlist_songs',
-            where: 'playlistId = ? AND songId = ?',
-            whereArgs: [playlistId, keepId],
-          );
-          if (keepLinks.isEmpty) continue; // связь переедет целиком ниже
-          final keepDate = (keepLinks[0]['addedAt'] as String?) ?? keepCreatedAt;
-          final dupDate = (dupLink['addedAt'] as String?) ?? otherCreatedAt;
-          if (dupDate.compareTo(keepDate) > 0) {
-            await txn.update(
-              'playlist_songs',
-              {'addedAt': dupDate},
-              where: 'playlistId = ? AND songId = ?',
-              whereArgs: [playlistId, keepId],
+            records.sort(
+              (a, b) => (a['createdAt'] as String).compareTo(
+                b['createdAt'] as String,
+              ),
             );
-          }
-        }
 
-        // 1. Move songs in playlists to the kept ID (ignore duplicates in same playlist via SQL)
-        await txn.rawUpdate('''
+            final keepId = records[0]['id'] as String;
+            final keepCreatedAt = records[0]['createdAt'] as String;
+            final duplicates = records.skip(1).toList();
+
+            for (final duplicate in duplicates) {
+              final otherId = duplicate['id'] as String;
+              final otherCreatedAt = duplicate['createdAt'] as String;
+              debugPrint('♻️ Merging duplicate song: $otherId -> $keepId');
+
+              // Оба дубля могли лежать в одном плейлисте: при слиянии выживает
+              // связь старой строки, а свежая — с датой сегодняшнего добавления —
+              // гибнет (lingotune-021). Переносим на выжившую связь более свежую
+              // из дат, иначе повторно закинутый сегодня файл после дедупликации
+              // снова опускается вниз при сортировке «Новые».
+              final duplicateLinks = await txn.query(
+                'playlist_songs',
+                where: 'songId = ?',
+                whereArgs: [otherId],
+              );
+              for (final dupLink in duplicateLinks) {
+                final playlistId = dupLink['playlistId'] as String;
+                final keepLinks = await txn.query(
+                  'playlist_songs',
+                  where: 'playlistId = ? AND songId = ?',
+                  whereArgs: [playlistId, keepId],
+                );
+                if (keepLinks.isEmpty) continue; // связь переедет целиком ниже
+                final keepDate =
+                    (keepLinks[0]['addedAt'] as String?) ?? keepCreatedAt;
+                final dupDate =
+                    (dupLink['addedAt'] as String?) ?? otherCreatedAt;
+                if (dupDate.compareTo(keepDate) > 0) {
+                  await txn.update(
+                    'playlist_songs',
+                    {'addedAt': dupDate},
+                    where: 'playlistId = ? AND songId = ?',
+                    whereArgs: [playlistId, keepId],
+                  );
+                }
+              }
+
+              // 1. Move songs in playlists to the kept ID (ignore duplicates in same playlist via SQL)
+              await txn.rawUpdate(
+                '''
           UPDATE OR IGNORE playlist_songs
           SET songId = ?
           WHERE songId = ?
-        ''', [keepId, otherId]);
-              
+        ''',
+                [keepId, otherId],
+              );
+
               // 2. Remove remaining links to the dupe if the above IGNORE'd some (i.e. dupe was already in playlist)
-              await txn.delete('playlist_songs', where: 'songId = ?', whereArgs: [otherId]);
-              
+              await txn.delete(
+                'playlist_songs',
+                where: 'songId = ?',
+                whereArgs: [otherId],
+              );
+
               // 3. Delete the duplicate song (translations will be deleted by CASCADE)
               await txn.delete('songs', where: 'id = ?', whereArgs: [otherId]);
               deletedCount++;
@@ -1054,9 +1159,11 @@ class DatabaseService {
           }
         }
       });
-      
+
       if (deletedCount > 0) {
-        debugPrint('✅ Deduplication complete: removed $deletedCount duplicates.');
+        debugPrint(
+          '✅ Deduplication complete: removed $deletedCount duplicates.',
+        );
       }
       return deletedCount;
     } catch (e) {
@@ -1069,17 +1176,19 @@ class DatabaseService {
     final db = await database;
     await db.update(
       'songs',
-      {
-        'lrcPath': lrcPath,
-        'hasLyrics': 1,
-      },
+      {'lrcPath': lrcPath, 'hasLyrics': 1},
       where: 'id = ?',
       whereArgs: [songId],
     );
-    debugPrint('Updated LRC path for song $songId: $lrcPath (hasLyrics set to true)');
+    debugPrint(
+      'Updated LRC path for song $songId: $lrcPath (hasLyrics set to true)',
+    );
   }
 
-  Future<void> updateSongOriginalLanguage(String songId, String originalLanguage) async {
+  Future<void> updateSongOriginalLanguage(
+    String songId,
+    String originalLanguage,
+  ) async {
     final db = await database;
     await db.update(
       'songs',
@@ -1111,19 +1220,15 @@ class DatabaseService {
     final db = await database;
     final id = '${songId}_$language';
 
-    await db.insert(
-      'song_translations',
-      {
-        'id': id,
-        'songId': songId,
-        'language': language,
-        'languageName': languageName,
-        'filePath': filePath,
-        'type': type,
-        'createdAt': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('song_translations', {
+      'id': id,
+      'songId': songId,
+      'language': language,
+      'languageName': languageName,
+      'filePath': filePath,
+      'type': type,
+      'createdAt': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     await db.update(
       'songs',
@@ -1132,7 +1237,9 @@ class DatabaseService {
       whereArgs: [songId],
     );
 
-    debugPrint('Added translation: $language for song $songId (hasLyrics set to true)');
+    debugPrint(
+      'Added translation: $language for song $songId (hasLyrics set to true)',
+    );
   }
 
   Future<void> rebaseAllPaths(String newFolderPath) async {
@@ -1142,21 +1249,30 @@ class DatabaseService {
 
       await db.transaction((txn) async {
         // 1. Update songs table (audioPath, lrcPath, coverArtPath)
-        final songs = await txn.query('songs', columns: ['id', 'audioPath', 'lrcPath', 'coverArtPath']);
+        final songs = await txn.query(
+          'songs',
+          columns: ['id', 'audioPath', 'lrcPath', 'coverArtPath'],
+        );
         for (final song in songs) {
           final id = song['id'] as String;
           final audioPath = song['audioPath'] as String;
           final lrcPath = song['lrcPath'] as String?;
           final coverArtPath = song['coverArtPath'] as String?;
 
-          final newAudioPath = path.join(newFolderPath, path.basename(audioPath));
+          final newAudioPath = path.join(
+            newFolderPath,
+            path.basename(audioPath),
+          );
           String? newLrcPath;
           if (lrcPath != null && lrcPath.isNotEmpty) {
             newLrcPath = path.join(newFolderPath, path.basename(lrcPath));
           }
           String? newCoverArtPath;
           if (coverArtPath != null && coverArtPath.isNotEmpty) {
-            newCoverArtPath = path.join(newFolderPath, path.basename(coverArtPath));
+            newCoverArtPath = path.join(
+              newFolderPath,
+              path.basename(coverArtPath),
+            );
           }
 
           await txn.update(
@@ -1172,7 +1288,10 @@ class DatabaseService {
         }
 
         // 2. Update song_translations table (filePath)
-        final translations = await txn.query('song_translations', columns: ['id', 'filePath']);
+        final translations = await txn.query(
+          'song_translations',
+          columns: ['id', 'filePath'],
+        );
         for (final trans in translations) {
           final id = trans['id'] as String;
           final filePath = trans['filePath'] as String;
@@ -1188,7 +1307,15 @@ class DatabaseService {
 
         // 3. Update playlists table (musicFolderPath, lyricsFolderPath, coverArtPath)
         // Since we are moving everything to the new configured folder, we might as well update these
-        final playlists = await txn.query('playlists', columns: ['id', 'musicFolderPath', 'lyricsFolderPath', 'coverArtPath']);
+        final playlists = await txn.query(
+          'playlists',
+          columns: [
+            'id',
+            'musicFolderPath',
+            'lyricsFolderPath',
+            'coverArtPath',
+          ],
+        );
         for (final playlist in playlists) {
           final id = playlist['id'] as String;
           final musicFolder = playlist['musicFolderPath'] as String?;
@@ -1198,10 +1325,15 @@ class DatabaseService {
           await txn.update(
             'playlists',
             {
-              if (musicFolder != null && musicFolder.isNotEmpty) 'musicFolderPath': newFolderPath,
-              if (lyricsFolder != null && lyricsFolder.isNotEmpty) 'lyricsFolderPath': newFolderPath,
-              if (coverArtPath != null && coverArtPath.isNotEmpty) 
-                'coverArtPath': path.join(newFolderPath, path.basename(coverArtPath)),
+              if (musicFolder != null && musicFolder.isNotEmpty)
+                'musicFolderPath': newFolderPath,
+              if (lyricsFolder != null && lyricsFolder.isNotEmpty)
+                'lyricsFolderPath': newFolderPath,
+              if (coverArtPath != null && coverArtPath.isNotEmpty)
+                'coverArtPath': path.join(
+                  newFolderPath,
+                  path.basename(coverArtPath),
+                ),
             },
             where: 'id = ?',
             whereArgs: [id],

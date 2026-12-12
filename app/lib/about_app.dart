@@ -10,7 +10,9 @@ class AboutApp extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('About LingoTune'),
-        backgroundColor: context.appBarColor(Theme.of(context).colorScheme.inversePrimary),
+        backgroundColor: context.appBarColor(
+          Theme.of(context).colorScheme.inversePrimary,
+        ),
       ),
       body: Center(
         child: Column(
@@ -232,8 +234,24 @@ class AboutApp extends StatelessWidget {
                   SizedBox(width: 8),
                   Text('FLAC •'),
                   SizedBox(width: 8),
+                  Text('MP4 •'),
+                  SizedBox(width: 8),
+                  Text('MKV •'),
+                  SizedBox(width: 8),
+                  Text('WEBM •'),
+                  SizedBox(width: 8),
                   Text('LRC'),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 48.0),
+              child: Text(
+                'Video files (MP4, MKV, WEBM, MOV, 3GP, TS, FLV) are played '
+                'as audio tracks only — video lessons become listenable songs.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
               ),
             ),
             const SizedBox(height: 48),

@@ -29,12 +29,14 @@ import '../services/playlist_service.dart';
 import '../services/export_import_service.dart';
 import '../services/cover_art_service.dart';
 import '../services/settings_provider.dart';
+import '../utils/media_extensions.dart';
 import 'lyric_generator_dialog.dart';
 import '../widgets/empty_library_widget.dart';
 import '../widgets/loading_widget.dart';
 import 'player_screen.dart';
 import '../widgets/lyrics_search_dialog.dart';
-import 'package:lingotune/services/export_import_service.dart' show ImportResult, ImportMode;
+import 'package:lingotune/services/export_import_service.dart'
+    show ImportResult, ImportMode;
 import 'helpers/song_import_helper.dart';
 import 'helpers/cover_art_helper.dart';
 import 'helpers/song_translation_loader.dart';
@@ -189,10 +191,14 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
   void _applySorting() {
     switch (_sortBy) {
       case 'alphabetical_asc':
-        _songs.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        _songs.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
         break;
       case 'alphabetical_desc':
-        _songs.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+        _songs.sort(
+          (a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()),
+        );
         break;
       case 'date_asc':
         _songs.sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -209,7 +215,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
   Future<void> _checkTimestampsValidity() async {
     for (final song in _songs) {
       if (song.hasLyrics && song.lrcPath != null) {
-        final hasValidTimestamps = await LyricsService.hasValidTimestamps(song.lrcPath);
+        final hasValidTimestamps = await LyricsService.hasValidTimestamps(
+          song.lrcPath,
+        );
         if (!mounted) return;
         if (hasValidTimestamps) {
           _buttonColorsCache[song.id] = Theme.of(context).colorScheme.primary;
@@ -227,11 +235,11 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     if (_buttonColorsCache.containsKey(song.id)) {
       return _buttonColorsCache[song.id]!;
     }
-    
+
     if (!song.hasLyrics) {
       return Colors.deepOrange;
     }
-    
+
     return Theme.of(context).colorScheme.primary;
   }
 
@@ -363,13 +371,15 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       );
 
       debugPrint('_importFolders: Creating playlist: $playlistId');
-      await _playlistService.insertPlaylist(playlist).timeout(
-        const Duration(seconds: 10),
-        onTimeout: () {
-          debugPrint('_importFolders: Playlist insert TIMEOUT');
-          throw TimeoutException('Playlist insert timeout');
-        },
-      );
+      await _playlistService
+          .insertPlaylist(playlist)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              debugPrint('_importFolders: Playlist insert TIMEOUT');
+              throw TimeoutException('Playlist insert timeout');
+            },
+          );
       debugPrint('_importFolders: Playlist created successfully');
 
       final l10n = AppLocalizations.of(context)!;
@@ -386,9 +396,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
               children: [
                 const Icon(Icons.info_outline, color: Colors.white),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: Text(l10n.playlistCreatedWithLink),
-                ),
+                Expanded(child: Text(l10n.playlistCreatedWithLink)),
               ],
             ),
             backgroundColor: Colors.blue,
@@ -417,12 +425,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     }
   }
 
-  bool _isAudioFile(String filePath) {
-    final extension = path.extension(filePath).toLowerCase();
-    return ['.mp3', '.wav', '.m4a', '.ogg', '.flac'].contains(extension);
-  }
-
-  Future<List<TranslationFile>> _findTranslationFilesInFolder(String folderPath, String songName) async {
+  Future<List<TranslationFile>> _findTranslationFilesInFolder(
+    String folderPath,
+    String songName,
+  ) async {
     final List<TranslationFile> translationFiles = [];
     final folder = Directory(folderPath);
 
@@ -439,20 +445,25 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
             final content = await File(f.path).readAsString();
             final data = json.decode(content) as Map<String, dynamic>;
 
-            if (data.containsKey('translations') && data['translations'] != null) {
+            if (data.containsKey('translations') &&
+                data['translations'] != null) {
               final translations = data['translations'] as List;
               if (translations.isNotEmpty) {
                 final translation = translations[0] as Map<String, dynamic>;
-                final language = translation['language'] as String? ?? 'unknown';
-                final languageName = translation['languageName'] as String? ?? 'Unknown';
+                final language =
+                    translation['language'] as String? ?? 'unknown';
+                final languageName =
+                    translation['languageName'] as String? ?? 'Unknown';
                 final type = translation['type'] as String?;
 
-                translationFiles.add(TranslationFile(
-                  filePath: f.path,
-                  language: language,
-                  languageName: languageName,
-                  type: type,
-                ));
+                translationFiles.add(
+                  TranslationFile(
+                    filePath: f.path,
+                    language: language,
+                    languageName: languageName,
+                    type: type,
+                  ),
+                );
               }
             }
           } catch (e) {
@@ -474,7 +485,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
     try {
       final audioResult = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: kPlayableMediaPickerExtensions,
         allowMultiple: true,
       );
 
@@ -506,7 +518,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         debugPrint('Audio path: $audioPath');
 
         final fileName = path.basename(audioPath);
-        final title = fileName.replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+        final title = stripMediaExtension(fileName);
         final baseName = path.basenameWithoutExtension(audioPath);
 
         debugPrint('File name: $fileName');
@@ -567,11 +579,14 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     try {
       debugPrint('Step 1: Select audio file');
       final audioResult = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: kPlayableMediaPickerExtensions,
         allowMultiple: false,
       );
 
-      if (audioResult == null || audioResult.files.isEmpty || audioResult.files.single.path == null) {
+      if (audioResult == null ||
+          audioResult.files.isEmpty ||
+          audioResult.files.single.path == null) {
         debugPrint('No audio file selected');
         setState(() {
           _isImporting = false;
@@ -590,7 +605,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
       final audioPath = audioResult.files.single.path!;
       final baseName = path.basenameWithoutExtension(audioPath);
-      final title = path.basename(audioPath).replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+      final title = stripMediaExtension(path.basename(audioPath));
 
       debugPrint('Audio selected: $audioPath');
       debugPrint('Base name: $baseName');
@@ -604,7 +619,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         dialogTitle: l10n.selectZipArchiveWithLyrics(title),
       );
 
-      if (zipResult == null || zipResult.files.isEmpty || zipResult.files.single.path == null) {
+      if (zipResult == null ||
+          zipResult.files.isEmpty ||
+          zipResult.files.single.path == null) {
         debugPrint('No ZIP archive selected');
         setState(() {
           _isImporting = false;
@@ -649,7 +666,11 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       debugPrint('Configured folder: ${folder.path}');
 
       debugPrint('Step 4: Extract archive');
-      final extractedFiles = await ExportImportService.extractSongArchive(zipPath, folder.path, baseName);
+      final extractedFiles = await ExportImportService.extractSongArchive(
+        zipPath,
+        folder.path,
+        baseName,
+      );
 
       debugPrint('=== Extracted files count: ${extractedFiles.length} ===');
 
@@ -663,11 +684,13 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         final fileName = path.basename(filePath);
         debugPrint('Analyzing: $fileName');
 
-        if (fileName.endsWith('.lrc') || fileName.toLowerCase().endsWith('.lrc')) {
+        if (fileName.endsWith('.lrc') ||
+            fileName.toLowerCase().endsWith('.lrc')) {
           lrcPathToSave = filePath;
           lrcFound++;
           debugPrint('✓ Found LRC file: $fileName');
-        } else if (fileName.endsWith('.json') || fileName.toLowerCase().endsWith('.json')) {
+        } else if (fileName.endsWith('.json') ||
+            fileName.toLowerCase().endsWith('.json')) {
           jsonFound++;
           debugPrint('✓ Found JSON file: $fileName');
         } else {
@@ -705,7 +728,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
       await Future.delayed(const Duration(milliseconds: 100));
 
-      final translationCount = await _databaseService.getTranslationCount(song.id);
+      final translationCount = await _databaseService.getTranslationCount(
+        song.id,
+      );
       debugPrint('Step 8.1: Translations in database: $translationCount');
 
       debugPrint('Step 9: Updating UI');
@@ -751,7 +776,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     }
   }
 
-  Future<void> _scanTranslationsForSong(Song song, List<String> extractedFiles) async {
+  Future<void> _scanTranslationsForSong(
+    Song song,
+    List<String> extractedFiles,
+  ) async {
     try {
       debugPrint('=== Scanning translations for song: ${song.title} ===');
       debugPrint('Song ID: ${song.id}');
@@ -764,7 +792,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       for (final filePath in extractedFiles) {
         final fileName = path.basename(filePath);
 
-        if (fileName.endsWith('.json') || fileName.toLowerCase().endsWith('.json')) {
+        if (fileName.endsWith('.json') ||
+            fileName.toLowerCase().endsWith('.json')) {
           debugPrint('Processing JSON file: $fileName');
 
           futures.add(() async {
@@ -782,7 +811,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
               final data = json.decode(content) as Map<String, dynamic>;
 
-              if (!data.containsKey('translations') || data['translations'] == null) {
+              if (!data.containsKey('translations') ||
+                  data['translations'] == null) {
                 debugPrint('⚠ No translations key in file: $fileName');
                 errorsCount++;
                 return;
@@ -795,17 +825,23 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                 return;
               }
 
-              debugPrint('Found ${translations.length} translations in file: $fileName');
+              debugPrint(
+                'Found ${translations.length} translations in file: $fileName',
+              );
 
               for (final t in translations) {
                 try {
                   final translationData = t as Map<String, dynamic>;
 
-                  final language = translationData['language'] as String? ?? 'unknown';
-                  final languageName = translationData['languageName'] as String? ?? 'Unknown';
+                  final language =
+                      translationData['language'] as String? ?? 'unknown';
+                  final languageName =
+                      translationData['languageName'] as String? ?? 'Unknown';
                   final type = translationData['type'] as String?;
 
-                  debugPrint('Translation found: $languageName ($language) type: $type');
+                  debugPrint(
+                    'Translation found: $languageName ($language) type: $type',
+                  );
 
                   await _databaseService.addTranslationFile(
                     song.id,
@@ -816,7 +852,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   );
 
                   translationsAdded++;
-                  debugPrint('✓ Added translation: $languageName for song: ${song.title}');
+                  debugPrint(
+                    '✓ Added translation: $languageName for song: ${song.title}',
+                  );
                 } catch (e) {
                   debugPrint('✗ Error adding translation from $fileName: $e');
                   debugPrint('Stack trace: ${StackTrace.current}');
@@ -847,12 +885,18 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       final finalCount = await _databaseService.getTranslationCount(song.id);
       debugPrint('Final translation count in database: $finalCount');
     } catch (e) {
-      debugPrint('✗ Fatal error scanning translations for song ${song.title}: $e');
+      debugPrint(
+        '✗ Fatal error scanning translations for song ${song.title}: $e',
+      );
       debugPrint('Stack trace: ${StackTrace.current}');
     }
   }
 
-  Future<String?> _showMissingFilesDialog(String songName, bool missingLrc, bool missingJson) async {
+  Future<String?> _showMissingFilesDialog(
+    String songName,
+    bool missingLrc,
+    bool missingJson,
+  ) async {
     if (!missingLrc && !missingJson) return 'skip';
 
     final l10n = AppLocalizations.of(context)!;
@@ -905,7 +949,11 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     return result;
   }
 
-  Future<void> _addMissingFiles(String songName, bool needLrc, bool needJson) async {
+  Future<void> _addMissingFiles(
+    String songName,
+    bool needLrc,
+    bool needJson,
+  ) async {
     if (needLrc) {
       await _copyLrcWithRetry(songName);
     }
@@ -925,7 +973,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     if (result != null && result.files.isNotEmpty) {
       final filePath = result.files.single.path;
       if (filePath != null) {
-        final success = await FolderConfigService.copyLrcFile(filePath, songName);
+        final success = await FolderConfigService.copyLrcFile(
+          filePath,
+          songName,
+        );
         if (success) {
           debugPrint('LRC file copied successfully');
         } else {
@@ -956,7 +1007,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     );
   }
 
-  Future<void> _scanAndAddTranslationsForPlayer(String songId, String songName) async {
+  Future<void> _scanAndAddTranslationsForPlayer(
+    String songId,
+    String songName,
+  ) async {
     await _songTranslationLoader.scanAndAddTranslationsForPlayer(
       context,
       songId,
@@ -984,7 +1038,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         final filePath = file.path;
         if (filePath != null) {
           debugPrint('Attempting to copy JSON file: $filePath');
-          final success = await FolderConfigService.copyJsonFile(filePath, songName);
+          final success = await FolderConfigService.copyJsonFile(
+            filePath,
+            songName,
+          );
           if (success) {
             successCount++;
             debugPrint('✓ JSON file copied successfully: $filePath');
@@ -1036,7 +1093,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     debugPrint('Song: ${song.title}');
     debugPrint('Artist: ${song.artist}');
     debugPrint('Audio path: ${song.audioPath}');
-    debugPrint('Audio path type: ${song.audioPath.startsWith('content://') ? 'content URI' : 'file path'}');
+    debugPrint(
+      'Audio path type: ${song.audioPath.startsWith('content://') ? 'content URI' : 'file path'}',
+    );
     debugPrint('LRC path: ${song.lrcPath}');
     debugPrint('LRC path is null: ${song.lrcPath == null}');
     debugPrint('LRC path is empty: ${song.lrcPath?.isEmpty ?? true}');
@@ -1053,14 +1112,18 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       if (song.lrcPath != null && song.lrcPath!.isNotEmpty) {
         debugPrint('Loading LRC file from: ${song.lrcPath}');
         await widget.lyricsService.loadLrcFile(song.lrcPath!);
-        debugPrint('LRC file loaded successfully, lyric lines count: ${widget.lyricsService.lyricLines.length}');
+        debugPrint(
+          'LRC file loaded successfully, lyric lines count: ${widget.lyricsService.lyricLines.length}',
+        );
       } else {
         debugPrint('No LRC file to load - lrcPath is null or empty');
       }
 
       debugPrint('Loading audio from: ${song.audioPath}');
       await widget.audioService.loadAudio(song.audioPath);
-      debugPrint('Audio loaded successfully, isInitialized: ${widget.audioService.isInitialized}');
+      debugPrint(
+        'Audio loaded successfully, isInitialized: ${widget.audioService.isInitialized}',
+      );
 
       if (mounted) {
         debugPrint('Navigating to player screen...');
@@ -1076,7 +1139,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
             ),
           ),
         );
-        
+
         await _loadSongs();
       }
     } catch (e) {
@@ -1098,7 +1161,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
   void _confirmDelete(Song song) {
     bool deleteFiles = true;
-    
+
     final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
@@ -1165,7 +1228,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
           }
         }
 
-        if (song.translationsPath != null && song.translationsPath!.isNotEmpty) {
+        if (song.translationsPath != null &&
+            song.translationsPath!.isNotEmpty) {
           final jsonFile = File(song.translationsPath!);
           try {
             if (jsonFile.existsSync()) {
@@ -1194,9 +1258,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } catch (e) {
       if (mounted) {
@@ -1227,7 +1291,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     final Map<String, bool> playlistStatus = {};
 
     for (final playlist in playlists) {
-      playlistStatus[playlist.id] = await _playlistService.isSongInPlaylist(playlist.id, song.id);
+      playlistStatus[playlist.id] = await _playlistService.isSongInPlaylist(
+        playlist.id,
+        song.id,
+      );
     }
 
     if (!mounted) return;
@@ -1252,32 +1319,47 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   size: 56,
                 ),
                 title: Text(playlist.name),
-                trailing: isInPlaylist 
-                    ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
+                trailing: isInPlaylist
+                    ? const Icon(
+                        Icons.check_circle,
+                        color: Colors.green,
+                        size: 20,
+                      )
                     : null,
-                onTap: isInPlaylist ? null : () async {
-                  try {
-                    await _playlistService.addSongToPlaylist(playlist.id, song.id);
-                    if (mounted) {
-                      final l10n = AppLocalizations.of(context)!;
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.addedToPlaylistWithQuotes(playlist.name))),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      final l10n = AppLocalizations.of(context)!;
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.failedToAddToPlaylistError(e)),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  }
-                },
+                onTap: isInPlaylist
+                    ? null
+                    : () async {
+                        try {
+                          await _playlistService.addSongToPlaylist(
+                            playlist.id,
+                            song.id,
+                          );
+                          if (mounted) {
+                            final l10n = AppLocalizations.of(context)!;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.addedToPlaylistWithQuotes(playlist.name),
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            final l10n = AppLocalizations.of(context)!;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.failedToAddToPlaylistError(e),
+                                ),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
               );
             },
           ),
@@ -1293,7 +1375,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
   }
 
   Future<void> _showGenerateDialog(Song song) async {
-    final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
+    final settingsProvider = Provider.of<SettingsProvider>(
+      context,
+      listen: false,
+    );
     final apiKey = settingsProvider.deepseekApiKey;
 
     if (apiKey == null || apiKey.isEmpty) {
@@ -1325,9 +1410,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
     if (result == true && mounted) {
       final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.lyricsGeneratedSuccessfully)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.lyricsGeneratedSuccessfully)));
       await _loadSongs();
     }
   }
@@ -1408,18 +1493,23 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (context) => const Center(child: CircularProgressIndicator()),
+          builder: (context) =>
+              const Center(child: CircularProgressIndicator()),
         );
       }
 
-      final zipFile = await ExportImportService.exportAllSongs(_songs, includeDatabase: true, includeMp3: includeMp3);
+      final zipFile = await ExportImportService.exportAllSongs(
+        _songs,
+        includeDatabase: true,
+        includeMp3: includeMp3,
+      );
 
       if (mounted) {
         Navigator.of(context).pop();
       }
 
       if (zipFile != null) {
-        final description = includeMp3 
+        final description = includeMp3
             ? 'LingoTune экспорт: ${_songs.length} песен с MP3 файлами, лирикой и переводами'
             : 'LingoTune экспорт: ${_songs.length} песен с лирикой и переводами';
         await ExportImportService.shareExportFile(zipFile, description);
@@ -1517,15 +1607,18 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (context) => const Center(child: CircularProgressIndicator()),
+          builder: (context) =>
+              const Center(child: CircularProgressIndicator()),
         );
       }
 
-      final filePath = (result.files.single.path ?? result.files.single.identifier) as String;
+      final filePath =
+          (result.files.single.path ?? result.files.single.identifier)
+              as String;
       debugPrint('=== Starting import from: $filePath ===');
 
       final file = File(filePath);
-      
+
       if (!await file.exists()) {
         debugPrint('ERROR: File does not exist: $filePath');
         if (mounted) {
@@ -1559,7 +1652,11 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       }
 
       try {
-        final importResult = await ExportImportService.importFromZip(filePath, importDatabase: true, extractMp3: importMp3);
+        final importResult = await ExportImportService.importFromZip(
+          filePath,
+          importDatabase: true,
+          extractMp3: importMp3,
+        );
 
         debugPrint('=== Import result ===');
         debugPrint('File count: ${importResult.fileCount}');
@@ -1584,7 +1681,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
             }
 
             if (mounted) {
-              String message = 'Импортировано файлов: ${importResult.fileCount}';
+              String message =
+                  'Импортировано файлов: ${importResult.fileCount}';
               if (importResult.mp3Files.isNotEmpty) {
                 message += ', MP3: ${importResult.mp3Files.length}';
               }
@@ -1659,7 +1757,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
       for (final song in songs) {
         try {
-          final translationFiles = await FolderConfigService.findAllJsonFiles(song.title);
+          final translationFiles = await FolderConfigService.findAllJsonFiles(
+            song.title,
+          );
 
           for (final tf in translationFiles) {
             try {
@@ -1671,9 +1771,13 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                 type: tf.type,
               );
               totalTranslationsAdded++;
-              debugPrint('Added translation: ${tf.languageName} for song: ${song.title}');
+              debugPrint(
+                'Added translation: ${tf.languageName} for song: ${song.title}',
+              );
             } catch (e) {
-              debugPrint('Error adding translation to database for song ${song.title}: $e');
+              debugPrint(
+                'Error adding translation to database for song ${song.title}: $e',
+              );
             }
           }
         } catch (e) {
@@ -1699,7 +1803,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     }
   }
 
-  Future<void> _showDatabaseImportDialog(ImportResult importResult, bool importMp3) async {
+  Future<void> _showDatabaseImportDialog(
+    ImportResult importResult,
+    bool importMp3,
+  ) async {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
 
@@ -1725,14 +1832,19 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
-              if (importResult.fileCount > 0 || importResult.mp3Files.isNotEmpty) {
+              if (importResult.fileCount > 0 ||
+                  importResult.mp3Files.isNotEmpty) {
                 _loadSongs();
                 if (importResult.mp3Files.isNotEmpty) {
                   _importMp3Files(importResult.mp3Files);
                 }
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(l10n.importedFilesWithSkippedDatabase(importResult.fileCount)),
+                    content: Text(
+                      l10n.importedFilesWithSkippedDatabase(
+                        importResult.fileCount,
+                      ),
+                    ),
                     backgroundColor: Colors.orange,
                   ),
                 );
@@ -1759,7 +1871,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                     debugPrint('File mapping: $fileName -> $mp3Path');
                   }
 
-                  final updatedCount = await _databaseService.updateAllSongPaths(fileNameToPathMap);
+                  final updatedCount = await _databaseService
+                      .updateAllSongPaths(fileNameToPathMap);
                   debugPrint('Updated $updatedCount song paths');
                 }
 
@@ -1768,7 +1881,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                 if (mounted) {
                   String message;
                   if (importResult.mp3Files.isNotEmpty) {
-                    message = l10n.databaseMergedWithMp3(importResult.mp3Files.length);
+                    message = l10n.databaseMergedWithMp3(
+                      importResult.mp3Files.length,
+                    );
                   } else {
                     message = l10n.databaseMerged;
                   }
@@ -1824,7 +1939,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   );
 
                   if (importResult.mp3Files.isNotEmpty) {
-                    debugPrint('=== Updating MP3 paths after database replace ===');
+                    debugPrint(
+                      '=== Updating MP3 paths after database replace ===',
+                    );
 
                     final fileNameToPathMap = <String, String>{};
                     for (final mp3Path in importResult.mp3Files) {
@@ -1833,7 +1950,8 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                       debugPrint('File mapping: $fileName -> $mp3Path');
                     }
 
-                    final updatedCount = await _databaseService.updateAllSongPaths(fileNameToPathMap);
+                    final updatedCount = await _databaseService
+                        .updateAllSongPaths(fileNameToPathMap);
                     debugPrint('Updated $updatedCount song paths');
                   }
 
@@ -1842,7 +1960,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   if (mounted) {
                     String message;
                     if (importResult.mp3Files.isNotEmpty) {
-                      message = l10n.databaseReplacedWithMp3(importResult.mp3Files.length);
+                      message = l10n.databaseReplacedWithMp3(
+                        importResult.mp3Files.length,
+                      );
                     } else {
                       message = l10n.databaseReplaced;
                     }
@@ -1866,7 +1986,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                 }
               }
             },
-            child: Text(l10n.replaceDatabase, style: const TextStyle(color: Colors.red)),
+            child: Text(
+              l10n.replaceDatabase,
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -1889,7 +2012,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       for (final mp3Path in mp3FilePaths) {
         try {
           final fileName = path.basename(mp3Path);
-          final title = fileName.replaceAll(RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false), '');
+          final title = stripMediaExtension(fileName);
           final baseName = path.basenameWithoutExtension(mp3Path);
 
           debugPrint('Processing MP3: $fileName');
@@ -1906,10 +2029,13 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
 
           final matchingSongs = existingSongs.where((song) {
             final songBaseName = path.basenameWithoutExtension(song.audioPath);
-            final titleMatch = song.title.toLowerCase() == baseName.toLowerCase();
-            final pathMatch = songBaseName.toLowerCase() == baseName.toLowerCase();
-            final partialMatch = song.title.toLowerCase().contains(baseName.toLowerCase()) ||
-                            baseName.toLowerCase().contains(song.title.toLowerCase());
+            final titleMatch =
+                song.title.toLowerCase() == baseName.toLowerCase();
+            final pathMatch =
+                songBaseName.toLowerCase() == baseName.toLowerCase();
+            final partialMatch =
+                song.title.toLowerCase().contains(baseName.toLowerCase()) ||
+                baseName.toLowerCase().contains(song.title.toLowerCase());
 
             return titleMatch || pathMatch || partialMatch;
           }).toList();
@@ -1917,16 +2043,27 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
           if (matchingSongs.isNotEmpty) {
             final existingSong = matchingSongs.first;
             debugPrint('✓ Found matching song: ${existingSong.title}');
-            
-            await _databaseService.updateSongAudioPath(existingSong.id, mp3Path);
-            
-            final lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
+
+            await _databaseService.updateSongAudioPath(
+              existingSong.id,
+              mp3Path,
+            );
+
+            final lrcPathToSave = await FolderConfigService.findLrcFile(
+              baseName,
+            );
             if (lrcPathToSave != null) {
-              await _databaseService.updateSongLrcPath(existingSong.id, lrcPathToSave);
+              await _databaseService.updateSongLrcPath(
+                existingSong.id,
+                lrcPathToSave,
+              );
               debugPrint('✓ Updated LRC path');
             }
-            
-            final newSong = existingSong.copyWith(audioPath: mp3Path, lrcPath: lrcPathToSave);
+
+            final newSong = existingSong.copyWith(
+              audioPath: mp3Path,
+              lrcPath: lrcPathToSave,
+            );
             final index = _songs.indexWhere((s) => s.id == existingSong.id);
             if (index != -1) {
               _songs[index] = newSong;
@@ -1936,20 +2073,27 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
             continue;
           }
 
-          String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-          final translationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+          String? lrcPathToSave = await FolderConfigService.findLrcFile(
+            baseName,
+          );
+          final translationFiles = await FolderConfigService.findAllJsonFiles(
+            baseName,
+          );
 
           debugPrint('LRC path found: $lrcPathToSave');
           debugPrint('Translation files found: ${translationFiles.length}');
 
-          final hasLyrics = lrcPathToSave != null || translationFiles.isNotEmpty;
+          final hasLyrics =
+              lrcPathToSave != null || translationFiles.isNotEmpty;
           final song = Song(
             id: '${DateTime.now().millisecondsSinceEpoch}_$importedCount',
             title: title,
             artist: 'Unknown Artist',
             audioPath: mp3Path,
             lrcPath: lrcPathToSave,
-            translationsPath: translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+            translationsPath: translationFiles.isNotEmpty
+                ? translationFiles.first.filePath
+                : null,
             originalLanguage: 'unknown',
             hasLyrics: hasLyrics,
           );
@@ -1982,7 +2126,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       debugPrint('Imported: $importedCount');
       debugPrint('Updated: $updatedCount');
       debugPrint('Not found: $notFoundCount');
-      
+
       if (unmatchedFiles.isNotEmpty) {
         debugPrint('Unmatched files: ${unmatchedFiles.join(', ')}');
       }
@@ -2021,7 +2165,6 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
       }
     }
   }
-
 
   void _showLyricsSearchDialog() {
     final l10n = AppLocalizations.of(context)!;
@@ -2164,7 +2307,9 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.addMultipleSongsToPlaylistTitle(_selectedSongs.length)),
+        title: Text(
+          l10n.addMultipleSongsToPlaylistTitle(_selectedSongs.length),
+        ),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
@@ -2178,7 +2323,10 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                 onTap: () async {
                   try {
                     for (var song in _selectedSongs.values) {
-                      await _playlistService.addSongToPlaylist(playlist.id, song.id);
+                      await _playlistService.addSongToPlaylist(
+                        playlist.id,
+                        song.id,
+                      );
                     }
                     if (mounted) {
                       final addedCount = _selectedSongs.length;
@@ -2188,7 +2336,14 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                         _selectedSongs.clear();
                       });
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.addedMultipleSongsToPlaylist(addedCount, playlist.name))),
+                        SnackBar(
+                          content: Text(
+                            l10n.addedMultipleSongsToPlaylist(
+                              addedCount,
+                              playlist.name,
+                            ),
+                          ),
+                        ),
                       );
                     }
                   } catch (e) {
@@ -2220,23 +2375,29 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-     return Scaffold(
+    return Scaffold(
       appBar: AppBar(
         title: _isSelectionMode
             ? Text(l10n.selectedSongsCount(_selectedSongs.length))
             : const Icon(Icons.library_music, size: 28),
         backgroundColor: _isSelectionMode
-            ? context.appBarColor(Theme.of(context).colorScheme.secondaryContainer)
+            ? context.appBarColor(
+                Theme.of(context).colorScheme.secondaryContainer,
+              )
             : context.appBarColor(Theme.of(context).colorScheme.inversePrimary),
         actions: _isSelectionMode
             ? [
                 TextButton.icon(
-                  onPressed: _selectedSongs.isNotEmpty ? _addSelectedSongsToPlaylist : null,
+                  onPressed: _selectedSongs.isNotEmpty
+                      ? _addSelectedSongsToPlaylist
+                      : null,
                   icon: const Icon(Icons.playlist_add),
                   label: Text(AppLocalizations.of(context)!.addToPlaylistShort),
                 ),
                 TextButton.icon(
-                  onPressed: _selectedSongs.isNotEmpty ? _deleteSelectedSongs : null,
+                  onPressed: _selectedSongs.isNotEmpty
+                      ? _deleteSelectedSongs
+                      : null,
                   icon: const Icon(Icons.delete),
                   label: Text(AppLocalizations.of(context)!.deleteShort),
                   style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -2253,9 +2414,11 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                       }
                     });
                   },
-                  child: Text(_selectedSongs.length == _songs.length 
-                      ? AppLocalizations.of(context)!.deselectAllShort 
-                      : AppLocalizations.of(context)!.selectAllShort),
+                  child: Text(
+                    _selectedSongs.length == _songs.length
+                        ? AppLocalizations.of(context)!.deselectAllShort
+                        : AppLocalizations.of(context)!.selectAllShort,
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -2296,131 +2459,144 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   onPressed: _toggleSelectionMode,
                   tooltip: AppLocalizations.of(context)!.addMultiple,
                 ),
-//                 IconButton(
-//                   icon: const Icon(Icons.cloud_upload),
-//                   onPressed: _importFromZip,
-//                   tooltip: 'Import ZIP',
-//                 ),
+                //                 IconButton(
+                //                   icon: const Icon(Icons.cloud_upload),
+                //                   onPressed: _importFromZip,
+                //                   tooltip: 'Import ZIP',
+                //                 ),
                 IconButton(
                   icon: const Icon(Icons.cloud_download),
                   onPressed: _exportAllSongs,
                   tooltip: 'Export All',
                 ),
-//                  IconButton(
-//                    icon: const Icon(Icons.folder),
-//                    onPressed: _isImporting ? null : _importFolders,
-//                    tooltip: 'Import Folders',
-//                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    onPressed: _isImporting ? null : _importSong,
-                    tooltip: 'Import Song',
-                  ),
-               ],
+                //                  IconButton(
+                //                    icon: const Icon(Icons.folder),
+                //                    onPressed: _isImporting ? null : _importFolders,
+                //                    tooltip: 'Import Folders',
+                //                  ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: _isImporting ? null : _importSong,
+                  tooltip: 'Import Song',
+                ),
+              ],
       ),
       body: _isLoading
           ? const LoadingWidget(message: 'Loading songs...')
           : _isImporting
-              ? const LoadingWidget(message: 'Importing song...')
-              : _songs.isEmpty
-                  ? EmptyLibraryWidget(
-                      onAddSong: _importSong,
-                    )
-                  : ListView.builder(
-                      controller: _scrollController,
-                      itemCount: _songs.length,
-                      itemBuilder: (context, index) {
-                        final song = _songs[index];
-                        final isSelected = _selectedSongs.containsKey(song.id);
+          ? const LoadingWidget(message: 'Importing song...')
+          : _songs.isEmpty
+          ? EmptyLibraryWidget(onAddSong: _importSong)
+          : ListView.builder(
+              controller: _scrollController,
+              itemCount: _songs.length,
+              itemBuilder: (context, index) {
+                final song = _songs[index];
+                final isSelected = _selectedSongs.containsKey(song.id);
 
-                         return Dismissible(
-                           key: Key(song.id),
-                           onDismissed: _isSelectionMode ? null : (direction) {
-                            _deleteSong(song, false);
-                          },
-                           confirmDismiss: _isSelectionMode ? null : (direction) async {
-                             final l10n = AppLocalizations.of(context)!;
-                             return await showDialog(
-                               context: context,
-                               builder: (context) => AlertDialog(
-                                 title: Text(l10n.deleteSong),
-                                 content: Text(l10n.deleteSongConfirm(song.title)),
-                                 actions: [
-                                   TextButton(
-                                     onPressed: () => Navigator.of(context).pop(false),
-                                     child: Text(l10n.cancel),
-                                   ),
-                                   TextButton(
-                                     onPressed: () => Navigator.of(context).pop(true),
-                                     child: Text(l10n.delete),
-                                   ),
-                                 ],
-                               ),
-                             );
-                           },
-                          background: Container(
-                            color: Colors.red,
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 16),
-                            child: const Icon(Icons.delete, color: Colors.white),
-                          ),
-                          child: ListTile(
-                            leading: _isSelectionMode
-                                ? Checkbox(
-                                    value: isSelected,
-                                    onChanged: (_) => _toggleSongSelection(song),
-                                  )
-                                : Stack(
-                                    children: [
-                                      CoverArtService.buildCoverArtWidget(
-                                        title: song.title,
-                                        coverArtPath: song.coverArtPath,
-                                        coverArtVersion: song.coverArtVersion,
-                                        size: 56,
-                                      ),
-                                      Positioned(
-                                        bottom: 0,
-                                        right: 0,
-                                        child: GestureDetector(
-                                          onTap: () => _editCoverArt(song),
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context).colorScheme.primary,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            padding: const EdgeInsets.all(4),
-                                            child: const Icon(
-                                              Icons.edit,
-                                              size: 12,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                return Dismissible(
+                  key: Key(song.id),
+                  onDismissed: _isSelectionMode
+                      ? null
+                      : (direction) {
+                          _deleteSong(song, false);
+                        },
+                  confirmDismiss: _isSelectionMode
+                      ? null
+                      : (direction) async {
+                          final l10n = AppLocalizations.of(context)!;
+                          return await showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: Text(l10n.deleteSong),
+                              content: Text(l10n.deleteSongConfirm(song.title)),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(false),
+                                  child: Text(l10n.cancel),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(true),
+                                  child: Text(l10n.delete),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                  background: Container(
+                    color: Colors.red,
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 16),
+                    child: const Icon(Icons.delete, color: Colors.white),
+                  ),
+                  child: ListTile(
+                    leading: _isSelectionMode
+                        ? Checkbox(
+                            value: isSelected,
+                            onChanged: (_) => _toggleSongSelection(song),
+                          )
+                        : Stack(
+                            children: [
+                              CoverArtService.buildCoverArtWidget(
+                                title: song.title,
+                                coverArtPath: song.coverArtPath,
+                                coverArtVersion: song.coverArtVersion,
+                                size: 56,
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: GestureDetector(
+                                  onTap: () => _editCoverArt(song),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    padding: const EdgeInsets.all(4),
+                                    child: const Icon(
+                                      Icons.edit,
+                                      size: 12,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                            title: Text(song.title),
-                            subtitle: Text(song.artist),
-                             trailing: _isSelectionMode ? null : Row(
-                               mainAxisSize: MainAxisSize.min,
-                               children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.playlist_add),
-                                    onPressed: () => _addToPlaylist(song),
-                                    tooltip: l10n.addToPlaylist,
-                                  ),
-                                   IconButton(
-                                     icon: Icon(Icons.auto_awesome, color: _getGeneratorButtonColor(song)),
-                                     onPressed: () => _showGenerateDialog(song),
-                                     tooltip: l10n.generateLyrics,
-                                   ),
-                               ],
-                             ),
-                            onTap: _isSelectionMode ? () => _toggleSongSelection(song) : () => _openPlayer(song),
+                                ),
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
+                    title: Text(song.title),
+                    subtitle: Text(song.artist),
+                    trailing: _isSelectionMode
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.playlist_add),
+                                onPressed: () => _addToPlaylist(song),
+                                tooltip: l10n.addToPlaylist,
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.auto_awesome,
+                                  color: _getGeneratorButtonColor(song),
+                                ),
+                                onPressed: () => _showGenerateDialog(song),
+                                tooltip: l10n.generateLyrics,
+                              ),
+                            ],
+                          ),
+                    onTap: _isSelectionMode
+                        ? () => _toggleSongSelection(song)
+                        : () => _openPlayer(song),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
@@ -2439,7 +2615,8 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
   bool _isSelectingFolder = false;
   bool _useManualPath = false;
   Timer? _debounceTimer;
-  final GlobalKey<_FolderImportDialogState> _dialogKey = GlobalKey<_FolderImportDialogState>();
+  final GlobalKey<_FolderImportDialogState> _dialogKey =
+      GlobalKey<_FolderImportDialogState>();
 
   @override
   void initState() {
@@ -2483,14 +2660,22 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
           bool permissionGranted = false;
 
           if (sdkInt != null && sdkInt >= 33) {
-            debugPrint('Requesting MANAGE_EXTERNAL_STORAGE permission for Android 13+');
+            debugPrint(
+              'Requesting MANAGE_EXTERNAL_STORAGE permission for Android 13+',
+            );
             final status = await Permission.manageExternalStorage.request();
             debugPrint('Permission status: $status');
 
             if (!status.isGranted) {
-              debugPrint('_selectMusicFolder: Permission NOT granted, showing dialog');
+              debugPrint(
+                '_selectMusicFolder: Permission NOT granted, showing dialog',
+              );
               if (mounted) {
-                _showPermissionDialog(l10n, 'manageExternalStorage', _selectMusicFolder);
+                _showPermissionDialog(
+                  l10n,
+                  'manageExternalStorage',
+                  _selectMusicFolder,
+                );
               }
               return;
             }
@@ -2502,11 +2687,15 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
             debugPrint('Permission status: $status');
 
             if (!status.isGranted) {
-              debugPrint('_selectMusicFolder: Permission NOT granted, showing error');
+              debugPrint(
+                '_selectMusicFolder: Permission NOT granted, showing error',
+              );
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(l10n.errorWithMessage('Storage permission denied')),
+                    content: Text(
+                      l10n.errorWithMessage('Storage permission denied'),
+                    ),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -2522,12 +2711,16 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
             return;
           }
         } catch (e, stackTrace) {
-          debugPrint('_selectMusicFolder: Error getting Android device info: $e');
+          debugPrint(
+            '_selectMusicFolder: Error getting Android device info: $e',
+          );
           debugPrint('_selectMusicFolder: Stack trace: $stackTrace');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(l10n.errorWithMessage('Failed to get device info: $e')),
+                content: Text(
+                  l10n.errorWithMessage('Failed to get device info: $e'),
+                ),
                 backgroundColor: Colors.red,
               ),
             );
@@ -2540,7 +2733,9 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
       final result = await FilePicker.platform.getDirectoryPath();
       debugPrint('_selectMusicFolder: Folder picker result = $result');
       debugPrint('_selectMusicFolder: Result is null: ${result == null}');
-      debugPrint('_selectMusicFolder: Result is empty: ${result?.isEmpty ?? false}');
+      debugPrint(
+        '_selectMusicFolder: Result is empty: ${result?.isEmpty ?? false}',
+      );
 
       if (result == null || result.isEmpty) {
         debugPrint('_selectMusicFolder: No folder selected');
@@ -2561,13 +2756,17 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
               _lyricsFolder = result;
             }
           });
-          debugPrint('_selectMusicFolder: _musicFolder and _lyricsFolder updated');
+          debugPrint(
+            '_selectMusicFolder: _musicFolder and _lyricsFolder updated',
+          );
         } else {
           debugPrint('_selectMusicFolder: Selected folder does not exist');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(l10n.errorWithMessage('Selected folder does not exist')),
+                content: Text(
+                  l10n.errorWithMessage('Selected folder does not exist'),
+                ),
                 backgroundColor: Colors.red,
               ),
             );
@@ -2592,7 +2791,9 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
         );
       }
     } finally {
-      debugPrint('_selectMusicFolder: Finally block - resetting _isSelectingFolder');
+      debugPrint(
+        '_selectMusicFolder: Finally block - resetting _isSelectingFolder',
+      );
       if (mounted) {
         setState(() {
           _isSelectingFolder = false;
@@ -2604,7 +2805,11 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
     }
   }
 
-  void _showPermissionDialog(AppLocalizations l10n, String permissionType, VoidCallback onRetry) {
+  void _showPermissionDialog(
+    AppLocalizations l10n,
+    String permissionType,
+    VoidCallback onRetry,
+  ) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -2664,7 +2869,7 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
   Future<void> _selectFilesInstead(AppLocalizations l10n) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['mp3', 'wav', 'm4a', 'ogg', 'flac'],
+      allowedExtensions: kPlayableMediaPickerExtensions,
       allowMultiple: true,
     );
 
@@ -2759,13 +2964,19 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
           bool permissionGranted = false;
 
           if (sdkInt != null && sdkInt >= 33) {
-            debugPrint('Requesting MANAGE_EXTERNAL_STORAGE permission for Android 13+');
+            debugPrint(
+              'Requesting MANAGE_EXTERNAL_STORAGE permission for Android 13+',
+            );
             final status = await Permission.manageExternalStorage.request();
             debugPrint('Permission status: $status');
-            
+
             if (!status.isGranted) {
               if (mounted) {
-                _showPermissionDialog(l10n, 'manageExternalStorage', _selectLyricsFolder);
+                _showPermissionDialog(
+                  l10n,
+                  'manageExternalStorage',
+                  _selectLyricsFolder,
+                );
               }
               return;
             }
@@ -2774,12 +2985,14 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
             debugPrint('Requesting STORAGE permission for Android < 13');
             final status = await Permission.storage.request();
             debugPrint('Permission status: $status');
-            
+
             if (!status.isGranted) {
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(l10n.errorWithMessage('Storage permission denied')),
+                    content: Text(
+                      l10n.errorWithMessage('Storage permission denied'),
+                    ),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -2795,7 +3008,9 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(l10n.errorWithMessage('Failed to get device info: $e')),
+                content: Text(
+                  l10n.errorWithMessage('Failed to get device info: $e'),
+                ),
                 backgroundColor: Colors.red,
               ),
             );
@@ -2817,7 +3032,7 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
         final dir = Directory(result);
         final exists = await dir.exists();
         debugPrint('Folder exists: $exists');
-        
+
         if (exists) {
           setState(() {
             _lyricsFolder = result;
@@ -2828,7 +3043,9 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(l10n.errorWithMessage('Selected folder does not exist')),
+                content: Text(
+                  l10n.errorWithMessage('Selected folder does not exist'),
+                ),
                 backgroundColor: Colors.red,
               ),
             );
@@ -2901,7 +3118,7 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
     }
   }
 
-   void _confirm() {
+  void _confirm() {
     final l10n = AppLocalizations.of(context)!;
 
     debugPrint('=== _confirm START ===');
@@ -2912,17 +3129,17 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
 
     if (_nameController.text.isEmpty) {
       debugPrint('_confirm: Name is empty, showing error');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.pleaseEnterPlaylistName)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.pleaseEnterPlaylistName)));
       return;
     }
 
     if (_musicFolder == null) {
       debugPrint('_confirm: musicFolder is null, showing error');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.pleaseSelectMusicFolder)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.pleaseSelectMusicFolder)));
       return;
     }
 
@@ -2954,7 +3171,11 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline, color: Colors.amber.shade700, size: 20),
+                  Icon(
+                    Icons.info_outline,
+                    color: Colors.amber.shade700,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -2967,60 +3188,67 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
                   ),
                 ],
               ),
-             ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                title: Text(l10n.useManualPath),
-                subtitle: Text(l10n.enterFolderPathManually),
-                value: _useManualPath,
-                onChanged: (value) {
-                  setState(() {
-                    _useManualPath = value;
-                  });
-                },
-              ),
-             const SizedBox(height: 16),
-             if (_useManualPath)
-               Column(
-                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      controller: _manualPathController,
-                      decoration: InputDecoration(
-                        labelText: l10n.folderPathLabel,
-                        hintText: l10n.folderPathHint,
-                        border: const OutlineInputBorder(),
-                        helperText: l10n.fullPathToMusicFolder,
-                      ),
-                      onChanged: (value) {
-                        _debounceTimer?.cancel();
-                        _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+            ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              title: Text(l10n.useManualPath),
+              subtitle: Text(l10n.enterFolderPathManually),
+              value: _useManualPath,
+              onChanged: (value) {
+                setState(() {
+                  _useManualPath = value;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            if (_useManualPath)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _manualPathController,
+                    decoration: InputDecoration(
+                      labelText: l10n.folderPathLabel,
+                      hintText: l10n.folderPathHint,
+                      border: const OutlineInputBorder(),
+                      helperText: l10n.fullPathToMusicFolder,
+                    ),
+                    onChanged: (value) {
+                      _debounceTimer?.cancel();
+                      _debounceTimer = Timer(
+                        const Duration(milliseconds: 300),
+                        () {
                           if (mounted) {
                             setState(() {
-                              _musicFolder = value.trim().isEmpty ? null : value.trim();
+                              _musicFolder = value.trim().isEmpty
+                                  ? null
+                                  : value.trim();
                               if (_sameFolderForLyrics) {
-                                _lyricsFolder = value.trim().isEmpty ? null : value.trim();
+                                _lyricsFolder = value.trim().isEmpty
+                                    ? null
+                                    : value.trim();
                               }
                             });
                           }
-                        });
-                      },
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    onPressed: () => _setManualPath(l10n),
+                    icon: const Icon(Icons.check_circle),
+                    label: Text('📋 ${l10n.setPath}'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
                     ),
-                    const SizedBox(height: 8),
-                    ElevatedButton.icon(
-                      onPressed: () => _setManualPath(l10n),
-                      icon: const Icon(Icons.check_circle),
-                      label: Text('📋 ${l10n.setPath}'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                   const SizedBox(height: 16),
-                 ],
-               ),
-             const SizedBox(height: 16),
-             TextField(
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            const SizedBox(height: 16),
+            TextField(
               controller: _nameController,
               decoration: InputDecoration(
                 labelText: l10n.playlistName,
@@ -3082,10 +3310,7 @@ class _FolderImportDialogState extends State<_FolderImportDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        ElevatedButton(
-          onPressed: _confirm,
-          child: Text(l10n.createPlaylist),
-        ),
+        ElevatedButton(onPressed: _confirm, child: Text(l10n.createPlaylist)),
       ],
     );
   }

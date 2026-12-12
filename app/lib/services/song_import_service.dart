@@ -11,6 +11,7 @@ import '../services/database_service.dart';
 import '../services/cover_art_service.dart';
 import '../services/folder_config_service.dart';
 import '../services/playlist_service.dart';
+import '../utils/media_extensions.dart';
 import '../utils/snackbar_helper.dart';
 
 class SongImportService {
@@ -22,9 +23,9 @@ class SongImportService {
     required DatabaseService databaseService,
     required PlaylistService playlistService,
     required CoverArtService coverArtService,
-  })  : _databaseService = databaseService,
-        _playlistService = playlistService,
-        _coverArtService = coverArtService;
+  }) : _databaseService = databaseService,
+       _playlistService = playlistService,
+       _coverArtService = coverArtService;
 
   Future<int> importAudioFiles({
     required BuildContext context,
@@ -38,14 +39,13 @@ class SongImportService {
 
     for (final audioPath in audioPaths) {
       final fileName = path.basename(audioPath);
-      final title = fileName.replaceAll(
-        RegExp(r'\.(mp3|wav|m4a|ogg|flac)$', caseSensitive: false),
-        '',
-      );
+      final title = stripMediaExtension(fileName);
       final baseName = path.basenameWithoutExtension(audioPath);
 
       String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-      final translationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+      final translationFiles = await FolderConfigService.findAllJsonFiles(
+        baseName,
+      );
 
       if (lrcPathToSave == null || translationFiles.isEmpty) {
         missingFiles++;
@@ -61,8 +61,9 @@ class SongImportService {
         artist: 'Unknown Artist',
         audioPath: audioPath,
         lrcPath: lrcPathToSave,
-        translationsPath:
-            translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+        translationsPath: translationFiles.isNotEmpty
+            ? translationFiles.first.filePath
+            : null,
         originalLanguage: 'unknown',
         hasLyrics: hasLyrics,
       );
@@ -109,7 +110,9 @@ class SongImportService {
     final baseName = path.basenameWithoutExtension(audioPath);
 
     String? lrcPathToSave = await FolderConfigService.findLrcFile(baseName);
-    final translationFiles = await FolderConfigService.findAllJsonFiles(baseName);
+    final translationFiles = await FolderConfigService.findAllJsonFiles(
+      baseName,
+    );
 
     final hasLyrics = lrcPathToSave != null || translationFiles.isNotEmpty;
 
@@ -126,8 +129,9 @@ class SongImportService {
       artist: 'Unknown Artist',
       audioPath: audioPath,
       lrcPath: lrcPathToSave,
-      translationsPath:
-          translationFiles.isNotEmpty ? translationFiles.first.filePath : null,
+      translationsPath: translationFiles.isNotEmpty
+          ? translationFiles.first.filePath
+          : null,
       originalLanguage: 'unknown',
       hasLyrics: hasLyrics,
     );
@@ -169,9 +173,7 @@ class SongImportService {
 
       for (final file in await tempDir.list().toList()) {
         final filePath = file.path;
-        if (filePath.endsWith('.mp3') ||
-            filePath.endsWith('.wav') ||
-            filePath.endsWith('.m4a')) {
+        if (isPlayableMediaFile(filePath)) {
           audioFiles.add(filePath);
         } else if (filePath.endsWith('.lrc')) {
           lrcFiles.add(filePath);
@@ -195,8 +197,9 @@ class SongImportService {
           orElse: () => null,
         );
 
-        final matchingJsons = jsonFiles.where((jsonFile) =>
-            path.basename(jsonFile).startsWith(baseName)).toList();
+        final matchingJsons = jsonFiles
+            .where((jsonFile) => path.basename(jsonFile).startsWith(baseName))
+            .toList();
 
         final hasLyrics = matchingLrc != null || matchingJsons.isNotEmpty;
         final song = Song(
@@ -205,8 +208,9 @@ class SongImportService {
           artist: 'Unknown Artist',
           audioPath: audioPath,
           lrcPath: matchingLrc,
-          translationsPath:
-              matchingJsons.isNotEmpty ? matchingJsons.first : null,
+          translationsPath: matchingJsons.isNotEmpty
+              ? matchingJsons.first
+              : null,
           originalLanguage: 'unknown',
           hasLyrics: hasLyrics,
         );
@@ -259,13 +263,13 @@ class SongImportService {
 
     final bytes = await file.readAsBytes();
     final directory = Directory(targetPath);
-    
+
     if (!directory.existsSync()) {
       await directory.create(recursive: true);
     }
 
     final archive = ZipDecoder().decodeBytes(bytes);
-    
+
     for (final archiveFile in archive.files) {
       final filePath = path.join(targetPath, archiveFile.name);
       final outputFile = File(filePath);
@@ -273,4 +277,3 @@ class SongImportService {
     }
   }
 }
-

@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/song.dart';
 import 'database_service.dart';
 import 'folder_config_service.dart';
+import '../utils/media_extensions.dart';
 
 enum ImportMode { merge, replace }
 
@@ -33,13 +34,13 @@ class ExportImportService {
 
   static String _sanitizeFileName(String name) {
     if (name.isEmpty) return 'untitled';
-    
+
     final invalidChars = RegExp(r'[<>:"/\\|?*]');
     String sanitized = name.replaceAll(invalidChars, '_');
-    
+
     sanitized = sanitized.trim();
     if (sanitized.isEmpty) sanitized = 'untitled';
-    
+
     return sanitized;
   }
 
@@ -59,7 +60,11 @@ class ExportImportService {
         if (lrcFile.existsSync()) {
           final lrcBytes = await lrcFile.readAsBytes();
           final lrcFileName = '$sanitizedTitle.lrc';
-          final archiveFile = ArchiveFile(lrcFileName, lrcBytes.length, lrcBytes);
+          final archiveFile = ArchiveFile(
+            lrcFileName,
+            lrcBytes.length,
+            lrcBytes,
+          );
           archive.addFile(archiveFile);
           debugPrint('Added LRC file: $lrcFileName');
         }
@@ -67,20 +72,28 @@ class ExportImportService {
 
       final db = DatabaseService();
       final translationFiles = await db.getTranslationFiles(song.id);
-      debugPrint('Found ${translationFiles.length} JSON files for song: ${song.title}');
+      debugPrint(
+        'Found ${translationFiles.length} JSON files for song: ${song.title}',
+      );
 
       for (final tf in translationFiles) {
         final filePath = tf['filePath'] as String;
         final language = tf['language'] as String;
         final languageName = tf['languageName'] as String;
 
-        debugPrint('Processing translation: $languageName ($language) at $filePath');
+        debugPrint(
+          'Processing translation: $languageName ($language) at $filePath',
+        );
 
         final file = File(filePath);
         if (file.existsSync()) {
           final jsonBytes = await file.readAsBytes();
           final jsonFileName = '${sanitizedTitle}_$language.json';
-          final archiveFile = ArchiveFile(jsonFileName, jsonBytes.length, jsonBytes);
+          final archiveFile = ArchiveFile(
+            jsonFileName,
+            jsonBytes.length,
+            jsonBytes,
+          );
           archive.addFile(archiveFile);
           debugPrint('  ✓ Added JSON file: $jsonFileName');
         } else {
@@ -101,15 +114,21 @@ class ExportImportService {
       return null;
     }
   }
-  
-  static Future<File?> exportAllSongs(List<Song> songs, {bool includeDatabase = true, bool includeMp3 = false}) async {
+
+  static Future<File?> exportAllSongs(
+    List<Song> songs, {
+    bool includeDatabase = true,
+    bool includeMp3 = false,
+  }) async {
     try {
       debugPrint('=== Export All Songs: ${songs.length} songs ===');
       debugPrint('Include MP3: $includeMp3');
 
       final tempDir = await getTemporaryDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final zipFile = File(path.join(tempDir.path, 'lingotune_export_$timestamp.zip'));
+      final zipFile = File(
+        path.join(tempDir.path, 'lingotune_export_$timestamp.zip'),
+      );
 
       final archive = Archive();
       final db = DatabaseService();
@@ -125,14 +144,20 @@ class ExportImportService {
           if (lrcFile.existsSync()) {
             final lrcBytes = await lrcFile.readAsBytes();
             final lrcFileName = '$songFolder$sanitizedTitle.lrc';
-            final archiveFile = ArchiveFile(lrcFileName, lrcBytes.length, lrcBytes);
+            final archiveFile = ArchiveFile(
+              lrcFileName,
+              lrcBytes.length,
+              lrcBytes,
+            );
             archive.addFile(archiveFile);
             debugPrint('  ✓ Added LRC file: $lrcFileName');
           }
         }
 
         final translationFiles = await db.getTranslationFiles(song.id);
-        debugPrint('  Found ${translationFiles.length} JSON files for song: ${song.title}');
+        debugPrint(
+          '  Found ${translationFiles.length} JSON files for song: ${song.title}',
+        );
 
         for (final tf in translationFiles) {
           final filePath = tf['filePath'] as String;
@@ -145,7 +170,11 @@ class ExportImportService {
           if (file.existsSync()) {
             final jsonBytes = await file.readAsBytes();
             final jsonFileName = '$songFolder${sanitizedTitle}_$language.json';
-            final archiveFile = ArchiveFile(jsonFileName, jsonBytes.length, jsonBytes);
+            final archiveFile = ArchiveFile(
+              jsonFileName,
+              jsonBytes.length,
+              jsonBytes,
+            );
             archive.addFile(archiveFile);
             debugPrint('    ✓ Added JSON file: $jsonFileName');
           } else {
@@ -158,8 +187,13 @@ class ExportImportService {
           if (audioFile.existsSync()) {
             final audioBytes = await audioFile.readAsBytes();
             final audioFileName = path.basename(audioFile.path);
-            final archiveFileName = '$songFolder$sanitizedTitle${path.extension(audioFileName)}';
-            final archiveFile = ArchiveFile(archiveFileName, audioBytes.length, audioBytes);
+            final archiveFileName =
+                '$songFolder$sanitizedTitle${path.extension(audioFileName)}';
+            final archiveFile = ArchiveFile(
+              archiveFileName,
+              audioBytes.length,
+              audioBytes,
+            );
             archive.addFile(archiveFile);
             debugPrint('  ✓ Added MP3 file: $archiveFileName');
           }
@@ -183,7 +217,7 @@ class ExportImportService {
       return null;
     }
   }
-  
+
   static Future<void> shareExportFile(File zipFile, String description) async {
     try {
       await Share.shareXFiles(
@@ -205,7 +239,11 @@ class ExportImportService {
 
       if (dbFile.existsSync()) {
         final dbBytes = await dbFile.readAsBytes();
-        final archiveFile = ArchiveFile('lingotune.db', dbBytes.length, dbBytes);
+        final archiveFile = ArchiveFile(
+          'lingotune.db',
+          dbBytes.length,
+          dbBytes,
+        );
         archive.addFile(archiveFile);
         debugPrint('Added database file: ${dbFile.path}');
       } else {
@@ -220,7 +258,10 @@ class ExportImportService {
     return ZipDecoder().decodeBytes(bytes);
   }
 
-  static Future<List<File>> extractMp3Files(String zipPath, String tempDir) async {
+  static Future<List<File>> extractMp3Files(
+    String zipPath,
+    String tempDir,
+  ) async {
     try {
       debugPrint('=== Extracting MP3 files from: $zipPath ===');
 
@@ -231,12 +272,10 @@ class ExportImportService {
 
       for (final file in archive.files) {
         final isDirectory = file.name.endsWith('/') || file.name.endsWith('\\');
-        
+
         if (!isDirectory) {
           final fileName = file.name.toLowerCase();
-          if (fileName.endsWith('.mp3') || fileName.endsWith('.m4a') || 
-              fileName.endsWith('.wav') || fileName.endsWith('.ogg') || 
-              fileName.endsWith('.flac')) {
+          if (isPlayableMediaFile(fileName)) {
             if (!_isSafePath(tempDir, file.name)) {
               debugPrint('⚠ Skipping unsafe path: ${file.name}');
               continue;
@@ -250,7 +289,9 @@ class ExportImportService {
         }
       }
 
-      debugPrint('=== MP3 extraction completed: ${extractedFiles.length} files ===');
+      debugPrint(
+        '=== MP3 extraction completed: ${extractedFiles.length} files ===',
+      );
       return extractedFiles;
     } catch (e, stackTrace) {
       debugPrint('Error extracting MP3 files: $e');
@@ -258,8 +299,12 @@ class ExportImportService {
       return [];
     }
   }
-  
-  static Future<ImportResult> importFromZip(String zipPath, {bool importDatabase = false, bool extractMp3 = false}) async {
+
+  static Future<ImportResult> importFromZip(
+    String zipPath, {
+    bool importDatabase = false,
+    bool extractMp3 = false,
+  }) async {
     try {
       debugPrint('=== Import from ZIP: $zipPath ===');
       debugPrint('Import database: $importDatabase');
@@ -289,7 +334,9 @@ class ExportImportService {
       for (final file in archive.files) {
         final isDirectory = file.name.endsWith('/') || file.name.endsWith('\\');
 
-        debugPrint('Item: ${file.name}, isDirectory: $isDirectory, size: ${file.size}');
+        debugPrint(
+          'Item: ${file.name}, isDirectory: $isDirectory, size: ${file.size}',
+        );
 
         if (!isDirectory) {
           final fileName = file.name;
@@ -300,16 +347,26 @@ class ExportImportService {
           if (importDatabase && fileName == 'lingotune.db') {
             hasDatabase = true;
             final tempDir = await getTemporaryDirectory();
-            databaseFile = File(path.join(tempDir.path, 'imported_lingotune.db'));
+            databaseFile = File(
+              path.join(tempDir.path, 'imported_lingotune.db'),
+            );
             await databaseFile.writeAsBytes(file.content as List<int>);
             debugPrint('✓ Found and extracted database file: $fileName');
             continue;
           }
 
-          if (extractMp3 && (fileNameLower.endsWith('.mp3') || fileNameLower.endsWith('.m4a') || 
-              fileNameLower.endsWith('.wav') || fileNameLower.endsWith('.ogg') || fileNameLower.endsWith('.flac'))) {
+          if (extractMp3 &&
+              (fileNameLower.endsWith('.mp3') ||
+                  fileNameLower.endsWith('.m4a') ||
+                  fileNameLower.endsWith('.wav') ||
+                  fileNameLower.endsWith('.ogg') ||
+                  fileNameLower.endsWith('.flac'))) {
             final tempDir = await getTemporaryDirectory();
-            final mp3TempPath = path.join(tempDir.path, 'imported_audio', path.basename(fileName));
+            final mp3TempPath = path.join(
+              tempDir.path,
+              'imported_audio',
+              path.basename(fileName),
+            );
             final mp3File = File(mp3TempPath);
             await mp3File.create(recursive: true);
             await mp3File.writeAsBytes(file.content as List<int>);
@@ -381,7 +438,11 @@ class ExportImportService {
     }
   }
 
-  static Future<void> importDatabase(File databaseFile, ImportMode mode, {String? newFolderPath}) async {
+  static Future<void> importDatabase(
+    File databaseFile,
+    ImportMode mode, {
+    String? newFolderPath,
+  }) async {
     try {
       debugPrint('=== Importing database (mode: $mode) ===');
       debugPrint('New folder path for rebasing: $newFolderPath');
@@ -395,12 +456,15 @@ class ExportImportService {
         }
         await databaseFile.copy(targetDbFile.path);
         debugPrint('Replaced database file');
-        
+
         if (newFolderPath != null) {
           await DatabaseService().rebaseAllPaths(newFolderPath);
         }
       } else if (mode == ImportMode.merge) {
-        await DatabaseService().mergeDatabase(databaseFile.path, newFolderPath: newFolderPath);
+        await DatabaseService().mergeDatabase(
+          databaseFile.path,
+          newFolderPath: newFolderPath,
+        );
         debugPrint('Merged database file');
       }
     } catch (e) {
@@ -409,7 +473,11 @@ class ExportImportService {
     }
   }
 
-  static Future<List<String>> extractSongArchive(String zipPath, String targetDir, String baseName) async {
+  static Future<List<String>> extractSongArchive(
+    String zipPath,
+    String targetDir,
+    String baseName,
+  ) async {
     try {
       debugPrint('=== Extract song archive: $zipPath ===');
       debugPrint('Target directory: $targetDir');
@@ -430,14 +498,16 @@ class ExportImportService {
       for (final file in archive.files) {
         final isDirectory = file.name.endsWith('/') || file.name.endsWith('\\');
 
-        debugPrint('Processing file: ${file.name}, isDirectory: $isDirectory, size: ${file.size}');
+        debugPrint(
+          'Processing file: ${file.name}, isDirectory: $isDirectory, size: ${file.size}',
+        );
 
         if (!isDirectory) {
           String fileName = file.name.replaceAll('\\', '/');
           while (fileName.startsWith('/')) {
             fileName = fileName.substring(1);
           }
-          
+
           if (!_isSafePath(targetDir, fileName)) {
             debugPrint('✗ Skipping unsafe path: $fileName');
             continue;
@@ -452,7 +522,7 @@ class ExportImportService {
           if (!await outputFile.parent.exists()) {
             await outputFile.parent.create(recursive: true);
           }
-          
+
           await outputFile.writeAsBytes(file.content as List<int>);
           extractedFiles.add(filePath);
 

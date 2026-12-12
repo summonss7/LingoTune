@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lingotune/services/update_service.dart';
+import 'package:lingotune/app_info.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,7 +52,7 @@ void main() {
       final body = jsonEncode({
         'project': 'lingotune',
         'versionName': '5.12.0',
-        'versionCode': 250,
+        'versionCode': 999,
         'notes': 'Семейный канал',
         'assets': [
           {
@@ -80,7 +81,7 @@ void main() {
 
       expect(result.status, UpdateCheckStatus.updateAvailable);
       expect(result.update!.version, '5.12.0');
-      expect(result.update!.versionCode, 250);
+      expect(result.update!.versionCode, 999);
       expect(result.update!.sha256, 'aa11' * 16);
       expect(result.update!.sizeBytes, 12345678);
       // Ответивший источник авторитетен — GitHub не дёргается.
@@ -93,7 +94,9 @@ void main() {
       final body = jsonEncode({
         'project': 'lingotune',
         'versionName': '5.11.0',
-        'versionCode': 243,
+        // Ровно текущая сборка приложения — сценарий равенства не должен
+        // ломаться будущими бампами версии.
+        'versionCode': int.parse(AppInfo.versionCode),
         'assets': [
           {
             'name': 'LingoTune-v5.11.0-release.apk',
@@ -281,7 +284,7 @@ void main() {
 
       final ailaBody = jsonEncode({
         'versionName': '5.12.0',
-        'versionCode': 250,
+        'versionCode': 999,
         'assets': [
           {'name': 'a.apk', 'url': 'https://aila.skillcoin.pp.ua/a.apk'}
         ],
@@ -301,7 +304,7 @@ void main() {
 
       expect(seen.first.host, 'example.com');
       expect(result.status, UpdateCheckStatus.updateAvailable);
-      expect(result.update!.versionCode, 250);
+      expect(result.update!.versionCode, 999);
     });
 
     test('манифест v2 без APK-asset — нечитаемый для APK-обновления', () async {

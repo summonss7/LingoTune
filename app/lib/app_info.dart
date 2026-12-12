@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.5';
+  static const String version = '5.12.6';
 
-  static const String versionCode = '249';
+  static const String versionCode = '250';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -81,6 +81,7 @@ class AppInfo {
     '🎼 Line highlight and auto-scroll follow the real playback position — the playing song is found in every list',
     '🔐 Permission requests deduplicated (one dialog instead of a pile); bottom navigation sizes itself to any screen',
     '🆕 "New" sorting in playlists is now truly by when YOU added the song to the playlist — tracks added today always come first',
+    '🎬 Video lessons play as audio: point a playlist folder at your videos (MP4, MKV, WEBM, MOV, 3GP, TS, FLV) and listen to their sound tracks like songs',
   ];
 
   static const List<String> supportedLanguages = [
@@ -104,6 +105,10 @@ class AppInfo {
     'WAV',
     'M4A',
     'OGG',
+    'FLAC',
+    'MP4 (audio)',
+    'MKV (audio)',
+    'WEBM (audio)',
   ];
 
   static const List<String> fileFormats = [
