@@ -586,10 +586,13 @@ audio_session-end + sweep — политика lingotune-011 не тронута
 - Manual check: Settings → «Check for updates» (`UpdateFlow.manualCheck`) —
   update dialog / green «✓ You have the latest version» (`noUpdatesAvailable`)
   / red «failed to check» when ALL sources are unreachable. Auto-check:
-  `MainScreen.initState` post-frame + 5 s delay → `UpdateFlow.maybeAutoCheck`
-  (throttled to once per HOUR via `lastUpdateCheckMs`, v5.12.1 — was 24 h;
-  the mark is set only when a source ANSWERED, so a failed check retries on
-  the next launch), silent on everything except an available update.
+  `MainScreen.initState` post-frame + 5 s delay AND on every app **resumed**
+  (`didChangeAppLifecycleState`, v5.12.8 — Android keeps the process alive for
+  days, so a fresh release went unnoticed between visits) →
+  `UpdateFlow.maybeAutoCheck` (throttled to once per HOUR via
+  `lastUpdateCheckMs`, v5.12.1 — was 24 h; the mark is set only when a source
+  ANSWERED, so a failed check retries on the next resume), silent on
+  everything except an available update.
   Field-verified end-to-end on an emulator (v5.12.1, card lingotune-008):
   auto banner on launch → download (sha256 ok) → system installer →
   the app updated itself 5.12.0/244 → 5.12.1/245. Known limitation: a
@@ -604,10 +607,36 @@ audio_session-end + sweep — политика lingotune-011 не тронута
   downloaded file is hashed (`crypto`) after the stream ends; a mismatch
   deletes the file and fails the download (integrity rule of the center).
   Sources without a hash (old GitHub/simple manifests) skip the check.
-- Install: `OpenFilex.open(path)` (`open_filex`) fires the system installer;
-  requires the `REQUEST_INSTALL_PACKAGES` permission (declared) + the user's
-  one-time "unknown sources" grant for LingoTune. `url_launcher` is the
-  fallback "open release page" action (https VIEW `<queries>` entry declared).
+- Install (v5.12.8, card lingotune-026): the system **PackageInstaller**
+  session via the native plugin `UpdateInstallerPlugin` (MethodChannel
+  `lingotune/update_installer`, `ApkInstaller` on the Dart side; canonical
+  implementation — LeCards `UpdateManager`, CARDS/020). `open_filex`/ACTION_VIEW
+  was REMOVED: on several ROMs (ColorOS/Realme UI, MIUI) it silently failed
+  without the "install unknown apps" grant — the install never started with
+  no hint to the user. Flow: download finishes → `_InstallApkDialog` checks
+  `ApkInstaller.canRequestPackageInstalls()`; no grant → in-app hint +
+  «Open settings» button, and the install CONTINUES BY ITSELF on app resume
+  (lifecycle observer); grant present → `installApk` opens a session,
+  `UpdateInstallReceiver` (non-exported, explicit-intent PendingIntent,
+  MUTABLE — Android 14+ rejects immutable) receives the result:
+  STATUS_PENDING_USER_ACTION launches the system confirm screen itself
+  (otherwise the install hangs silently). STATUS_SUCCESS: the old process is
+  already dead — the receiver runs in a fresh one, where Android 12+ BLOCKS
+  activity starts from the background (BAL, caught in E2E lingotune-026:
+  BAL_BLOCK, user left on the launcher). So the receiver still tries the
+  direct relaunch (permissive ROMs / older Android pass) and ALWAYS posts a
+  one-tap "Update installed — open LingoTune" notification (channel
+  `lingotune_updates`, id 2601; needs POST_NOTIFICATIONS, already requested
+  by the app); `UpdateInstallerPlugin.onAttachedToEngine` cancels it once
+  the app starts. Failures surface via `updateInstallFailedMsg` (same
+  notification when the process is dead). Requires the
+  `REQUEST_INSTALL_PACKAGES` permission (declared). `url_launcher` stays as
+  the fallback "open release page" action (https VIEW `<queries>` entry
+  declared). Unit tests: `test/apk_installer_test.dart`. Field-verified E2E
+  (emulator, API 36, lingotune-026): 5.12.8/252 self-updated to 5.12.9/253
+  through the whole chain — resume auto-check → dialog → download →
+  first-run permission hint → settings grant → auto-continue on resume →
+  system confirm → package replace → notification → tap → app on 5.12.9.
 - Custom **update source** (v5.10.0, wish option «б»; https-only since
   lingotune-009): `UpdateService.getCustomManifestUrl()/setCustomManifestUrl()`
   (same `updateManifestUrl` prefs key; `null`/blank = default Aila→GitHub
@@ -654,6 +683,11 @@ audio_session-end + sweep — политика lingotune-011 не тронута
   PlayerScreen) and closes on portrait; tap on video toggles the MASTER
   player. The inline widget owns the decoder lifecycle (`stop()` on
   unmount); `PlayerScreen` disposes the service in `dispose()`.
+  The shadow controller MUST be created with
+  `VideoPlayerOptions(mixWithOthers: true)` (v5.12.8, lingotune-026):
+  the plugin's default `handleAudioFocus=true` made the muted shadow steal
+  audio focus from the master player on its first sync-tick — just_audio
+  dutifully paused, so video lessons "played one second and paused".
 
 ## Audio visualizer (`AudioVisualizerService` + `AudioVisualizerPlugin`, v5.10.0)
 
