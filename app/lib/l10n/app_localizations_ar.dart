@@ -2340,6 +2340,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showLyricsTooltip => 'عرض كلمات الأغنية';
 
   @override
+  String get showVideoViewTooltip => 'عرض الفيديو';
+
+  @override
+  String get videoUnavailable => 'الفيديو غير متاح';
+
+  @override
+  String get openVideoFullscreenTooltip => 'فيديو بملء الشاشة';
+
+  @override
   String get abRepeatTooltipIdle => 'تكرار مقطع (A–B)';
 
   @override

@@ -2340,6 +2340,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showLyricsTooltip => 'Show song lyrics';
 
   @override
+  String get showVideoViewTooltip => 'Show video';
+
+  @override
+  String get videoUnavailable => 'Video unavailable';
+
+  @override
+  String get openVideoFullscreenTooltip => 'Full screen video';
+
+  @override
   String get abRepeatTooltipIdle => 'Repeat section (A–B)';
 
   @override

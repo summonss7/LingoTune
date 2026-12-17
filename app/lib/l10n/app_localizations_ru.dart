@@ -2340,6 +2340,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get showLyricsTooltip => 'Показать текст песни';
 
   @override
+  String get showVideoViewTooltip => 'Показать видео';
+
+  @override
+  String get videoUnavailable => 'Видео недоступно';
+
+  @override
+  String get openVideoFullscreenTooltip => 'Видео на весь экран';
+
+  @override
   String get abRepeatTooltipIdle => 'Повтор отрезка (A–B)';
 
   @override

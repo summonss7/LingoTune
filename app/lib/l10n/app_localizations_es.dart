@@ -2340,6 +2340,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get showLyricsTooltip => 'Mostrar la letra';
 
   @override
+  String get showVideoViewTooltip => 'Mostrar vídeo';
+
+  @override
+  String get videoUnavailable => 'Vídeo no disponible';
+
+  @override
+  String get openVideoFullscreenTooltip => 'Vídeo a pantalla completa';
+
+  @override
   String get abRepeatTooltipIdle => 'Repetir fragmento (A–B)';
 
   @override

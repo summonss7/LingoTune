@@ -32,9 +32,11 @@ import '../services/folder_config_service.dart';
 import '../services/phone_call_service.dart';
 import '../services/permission_gate.dart';
 import '../services/tts_coordinator.dart';
+import '../services/video_shadow_service.dart';
 import '../services/tts/tts_engine.dart' show TtsSource;
 import '../widgets/lyric_line_widget.dart';
 import '../widgets/audio_equalizer_widget.dart';
+import '../widgets/video_view_widget.dart';
 import '../widgets/ab_repeat_slider_track.dart';
 import '../widgets/player_controls_metrics.dart';
 import '../widgets/settings/vertical_focus_offset_slider.dart';
@@ -43,6 +45,8 @@ import 'text_loader_dialog.dart';
 import 'package:lingotune/l10n/app_localizations.dart';
 import '../utils/lrc_formatter.dart';
 import '../utils/lyric_colors.dart';
+import '../utils/media_extensions.dart' show isVideoFile;
+import '../utils/player_view_mode.dart';
 import 'helpers/player_translation_helper.dart';
 import 'helpers/player_playlist_helper.dart';
 import 'helpers/player_import_helper.dart';
@@ -119,10 +123,24 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   bool _cachedShowTranscription = false;
 
-  /// Показывать эквалайзер вместо текста песни (кнопка в шапке плеера,
-  /// v5.10.0). Кнопка видна только когда у песни есть текст; в режиме
-  /// редактирования меток текст показывается принудительно.
-  bool _showEqualizerView = false;
+  /// Режим центральной области плеера: текст / эквалайзер / видео
+  /// (lingotune-025, v5.10.0 — был bool «текст ↔ эквалайзер»). Кнопка в
+  /// шапке циклично перебирает доступные режимы; «видео» есть в цикле
+  /// только у видео-уроков. В режиме редактирования меток текст
+  /// показывается принудительно.
+  PlayerViewMode _viewMode = PlayerViewMode.lyrics;
+
+  /// Теневой видео-плеер режима «просмотр видео»: рендерит видеодорожку
+  /// без звука, звуком управляет только AudioService (lingotune-025).
+  /// Создаётся лениво, владелец и освобождение — этот экран.
+  VideoShadowService? _videoShadow;
+
+  /// Открыт ли фуллскрин-видео (роут поверх экрана плеера).
+  bool _videoFullscreenOpen = false;
+
+  /// Пользователь закрыл фуллскрин сам, пока телефон остаётся в альбомной, —
+  /// не открываем его снова на каждом чихе метрик, пока не вернётся портрет.
+  bool _videoFullscreenSuppressed = false;
   int _lastProcessedIndex = -1;
   int _lastProcessedLanguageIndex = -1;
 
@@ -1763,6 +1781,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     _carDetectionService.isStudySpeaking = () => _studyModeService.isSpeaking;
     _carDetectionService.addListener(_onCarDetection);
 
+    // Смена песни часто не видна через didUpdateWidget (экран сам
+    // переключает треки в цикле) — слушаем id активной песни напрямую
+    // (нужно видео-режиму: ушёл с видео-урока — глушим теневой плеер).
+    widget.audioService.currentSongIdNotifier.addListener(_onSongIdChanged);
     _loadSettings();
     _startPositionUpdates();
 
@@ -2152,21 +2174,211 @@ class _PlayerScreenState extends State<PlayerScreen>
       _autoScroll = prefs.getBool('autoScroll') ?? true;
       _autoScrollFocusOffset = prefs.getDouble('autoScrollFocusOffset') ?? 50.0;
       _cachedShowTranscription = prefs.getBool('showTranscription') ?? false;
-      _showEqualizerView = prefs.getBool('playerShowEqualizer') ?? false;
+      _viewMode = loadPersistedPlayerViewMode(prefs);
     });
   }
 
-  /// Переключение «текст ↔ эквалайзер» кнопкой в шапке (v5.10.0). Выбор
-  /// переживает перезапуск приложения; на песнях без текста кнопка не
-  /// показывается (эквалайзер там и так вместо текста).
-  Future<void> _toggleEqualizerView() async {
-    setState(() => _showEqualizerView = !_showEqualizerView);
+  /// Режим, который реально рендерится: сохранённый «видео» у обычной
+  /// (аудио) песни откатывается на эквалайзер — сама настройка не
+  /// сбрасывается, на следующем видео-уроке видео вернётся.
+  PlayerViewMode get _effectiveViewMode =>
+      (_viewMode == PlayerViewMode.video && !_isVideoSong)
+          ? PlayerViewMode.equalizer
+          : _viewMode;
+
+  /// Играет ли сейчас видео-урок (видеоконтейнер из kVideoExtensions).
+  bool get _isVideoSong => isVideoFile(_currentSong.audioPath);
+
+  /// Ленивое создание теневого видео-плеера (только когда реально нужен).
+  VideoShadowService _ensureVideoShadow() =>
+      _videoShadow ??= VideoShadowService(widget.audioService);
+
+  /// Иконка кнопки шапки — следующий режим цикла (lingotune-025):
+  /// текст → эквалайзер → видео → текст.
+  IconData _viewModeIcon() {
+    switch (nextPlayerViewMode(_effectiveViewMode,
+        hasLyrics: widget.lyricsService.lyricLines.isNotEmpty,
+        isVideoSong: _isVideoSong)) {
+      case PlayerViewMode.equalizer:
+        return Icons.graphic_eq;
+      case PlayerViewMode.video:
+        return Icons.smart_display;
+      case PlayerViewMode.lyrics:
+        return Icons.lyrics;
+    }
+  }
+
+  /// Tooltip кнопки шапки — тоже про следующий режим цикла.
+  String _viewModeTooltip() {
+    final l10n = AppLocalizations.of(context)!;
+    switch (nextPlayerViewMode(_effectiveViewMode,
+        hasLyrics: widget.lyricsService.lyricLines.isNotEmpty,
+        isVideoSong: _isVideoSong)) {
+      case PlayerViewMode.equalizer:
+        return l10n.showEqualizerTooltip;
+      case PlayerViewMode.video:
+        return l10n.showVideoViewTooltip;
+      case PlayerViewMode.lyrics:
+        return l10n.showLyricsTooltip;
+    }
+  }
+
+  /// Цикл «текст → эквалайзер → видео» кнопкой в шапке (lingotune-025).
+  /// Выбор переживает перезапуск приложения (старый bool-ключ
+  /// playerShowEqualizer миграционно читается при первом запуске);
+  /// кнопка видна, когда у песни есть текст или это видео-урок.
+  Future<void> _cycleViewMode() async {
+    final next = nextPlayerViewMode(_effectiveViewMode,
+        hasLyrics: widget.lyricsService.lyricLines.isNotEmpty,
+        isVideoSong: _isVideoSong);
+    final wasVideo = _effectiveViewMode == PlayerViewMode.video;
+    setState(() => _viewMode = next);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('playerShowEqualizer', _showEqualizerView);
+      await persistPlayerViewMode(prefs, next);
     } catch (e) {
-      debugPrint('⚠ PlayerScreen: persist playerShowEqualizer failed: $e');
+      debugPrint('⚠ PlayerScreen: persist playerViewMode failed: $e');
     }
+    if (next == PlayerViewMode.video) {
+      // Вошли в видео: если телефон уже в альбомной — сразу фуллскрин.
+      _maybeOpenVideoFullscreen();
+    } else if (wasVideo) {
+      // Ушли из видео — глушим декодер и закрываем фуллскрин, если открыт.
+      _videoShadow?.stop();
+      _closeVideoFullscreen();
+    }
+  }
+
+  /// Тап по видео (инлайн и фуллскрин) — пауза/продолжить главного
+  /// плеера: звуком и позицией управляет только AudioService.
+  void _togglePlaybackFromVideo() {
+    if (widget.audioService.isPlaying) {
+      widget.audioService.pause();
+    } else {
+      widget.audioService.play();
+    }
+  }
+
+  bool _isLandscapeNow() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return false;
+    final size = views.first.physicalSize;
+    return size.width > size.height;
+  }
+
+  /// Авто-фуллскрин при повороте в альбомную (lingotune-025): открываем,
+  /// только если активен режим «видео» и пользователь не закрывал
+  /// фуллскрин сам в этой же альбомной ориентации.
+  void _maybeOpenVideoFullscreen() {
+    if (!mounted ||
+        _videoFullscreenOpen ||
+        _videoFullscreenSuppressed ||
+        _effectiveViewMode != PlayerViewMode.video ||
+        !_isLandscapeNow()) {
+      return;
+    }
+    _openVideoFullscreen();
+  }
+
+  Future<void> _openVideoFullscreen() async {
+    if (!mounted || _videoFullscreenOpen) return;
+    _videoFullscreenOpen = true;
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoFullscreenPage(
+          videoShadow: _ensureVideoShadow(),
+          videoPath: _currentSong.audioPath,
+          onTogglePlayback: _togglePlaybackFromVideo,
+        ),
+      ),
+    );
+    _videoFullscreenOpen = false;
+    // Фуллскрин закрыли, а телефон всё ещё в альбомной — считаем закрытие
+    // осознанным: не открываем снова до возврата в портрет.
+    if (_isLandscapeNow()) {
+      _videoFullscreenSuppressed = true;
+    }
+  }
+
+  void _closeVideoFullscreen() {
+    if (!mounted || !_videoFullscreenOpen) return;
+    Navigator.of(context, rootNavigator: true).pop();
+  }
+
+  /// Поворот экрана: альбомная + видео-режим → авто-фуллскрин;
+  /// портрет → закрываем фуллскрин и снимаем запрет переоткрытия.
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    if (!mounted) return;
+    if (_isLandscapeNow()) {
+      _maybeOpenVideoFullscreen();
+    } else {
+      _videoFullscreenSuppressed = false;
+      _closeVideoFullscreen();
+    }
+  }
+
+  /// Смена песни: если режим остаётся «видео», а играет уже не видео-урок —
+  /// глушим теневой плеер и закрываем фуллскрин (кнопка шапки обновится
+  /// через setState — её видимость зависит от _isVideoSong).
+  void _onSongIdChanged() {
+    if (!mounted) return;
+    if (_viewMode == PlayerViewMode.video && !_isVideoSong) {
+      _videoShadow?.stop();
+      _closeVideoFullscreen();
+      setState(() {});
+    }
+  }
+
+  /// Ширина строки в пикселях (TextPainter, [scale] — масштаб текста
+  /// шапки в Spacer-режиме): для расчёта, влезает ли пилюля языка в шапку
+  /// без скролла (lingotune-025).
+  double _measureText(String text, TextStyle style, double scale) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textScaler: TextScaler.linear(scale),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return painter.width;
+  }
+
+  /// Ширина пилюли языка: паддинги контейнера + бейдж-счётчик + эмодзи +
+  /// имя выбранного языка + стрелка. Считается по ВЫБРАННОМУ языку и
+  /// масштабу [scale] (Spacer-режим рендерит текст именно по нему —
+  /// min(пользовательский, 1.3)); после смены язык может стать шире —
+  /// остаётся запас ConstrainedBox(+8) и ellipsis в selectedItemBuilder,
+  /// скролл-режим не ограничен вовсе.
+  double _measureLangPicker(bool isLandscape, double scale) {
+    final translations = widget.translationService.translations;
+    if (translations.isEmpty) return 0;
+    final idx = widget.translationService.currentLanguageIndex;
+    final selected =
+        (idx >= 0 && idx < translations.length) ? translations[idx] : null;
+    final language = selected?.language ?? translations.first.language;
+    final type = selected?.type ?? translations.first.type;
+    final languageName =
+        selected?.languageName ?? translations.first.languageName;
+    final emojiStyle = TextStyle(fontSize: isLandscape ? 14.0 : 16.0);
+    final nameStyle = TextStyle(fontSize: isLandscape ? 12.0 : 14.0);
+    var w = (isLandscape ? 4.0 : 8.0) + // паддинги контейнера
+        4.0 + // DropdownButton padding
+        20.0; // стрелка
+    if (translations.length > 1) {
+      w += _measureText(
+              '${translations.length}',
+              emojiStyle.copyWith(
+                  fontSize: isLandscape ? 10.0 : 11.0,
+                  fontWeight: FontWeight.bold),
+              scale) +
+          12.0 + // паддинги+рамка бейджа
+          4.0; // зазор после бейджа
+    }
+    w += _measureText(_getLanguageEmoji(language, type), emojiStyle, scale) +
+        4.0;
+    w += _measureText(
+        _getShortLanguageName(languageName, language), nameStyle, scale);
+    return w;
   }
 
   void _onFocusOffsetChanged(double newValue) {
@@ -2501,9 +2713,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     WidgetsBinding.instance.removeObserver(this);
     _settingsProvider?.removeListener(_onSettingsChanged);
     widget.audioService.removeListener(_onAudioServiceChanged);
+    widget.audioService.currentSongIdNotifier.removeListener(_onSongIdChanged);
     _completionWatchdog?.cancel();
     _positionTimer?.cancel();
     _scrollController.dispose();
+    // Видео-режим: теневой плеер и фуллскрин больше не нужны (фуллскрин-роут
+    // не может пережить экран-хозяин — навигатор к этому моменту уже пуст).
+    _videoShadow?.dispose();
+    _videoShadow = null;
+    _videoFullscreenOpen = false;
     // Чистим колбэки, владельцы которых переживают этот screen:
     // audioService и studyModeService.onStudyCompleted хранят замыкания на this,
     // и без очистки продолжали бы держать ссылки на disposed screen и дёргать
@@ -2623,16 +2841,28 @@ class _PlayerScreenState extends State<PlayerScreen>
         MediaQuery.of(context).orientation == Orientation.landscape;
     final sw = MediaQuery.of(context).size.width;
     final hd = widget.translationService.translations.isNotEmpty;
-    final dw = hd ? sw * 0.22 : 0.0;
-    final avail = sw - 40.0 - dw - (hd ? 12.0 : 4.0);
+    final gap = hd ? 12.0 : 0.0;
+    // Масштаб текста Spacer-режима: min(пользовательский, 1.3). Пилюля
+    // измеряется заранее (lingotune-025): влезает всё вместе — Spacer-режим,
+    // как раньше; нет (крупный шрифт/узкий экран/много кнопок) — полоса
+    // шапки скроллится пальцем, пилюля разворачивается целиком.
+    final userScale = MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+    final fitsScale = userScale > 1.3 ? 1.3 : userScale;
+    final pillW = hd ? _measureLangPicker(isLandscape, fitsScale) : 0.0;
     // НЕ edit mode: car-detect, study, study-settings, [equalizer], swap,
-    //   transcription, popup = 6..7 (equalizer — только когда есть текст)
+    //   transcription, popup = 6..7 (equalizer — только когда есть текст
+    //   или видео-урок, lingotune-025)
     // edit mode: study-settings, save, swap, transcription, popup = 5
     // (car-detect и study скрыты в edit mode, зато появляется save)
     final bool hasLyrics = widget.lyricsService.lyricLines.isNotEmpty;
-    final int cnt = _isEditMode ? 5 : (hasLyrics ? 7 : 6);
-    final bs = (avail / cnt).clamp(18.0, 52.0);
-    final iconSz = (bs * 0.72).clamp(12.0, 24.0);
+    final int cnt = _isEditMode ? 5 : (hasLyrics || _isVideoSong ? 7 : 6);
+    // Место под одну кнопку: остаток ширины после leading(40), пилюли и
+    // зазоров. Мин 34 (иконка ≥ 24): кнопки не сжимаются в крошки, лучше
+    // скролл; макс 52 — прежний потолок.
+    final bsFit = (sw - 40.0 - gap - pillW - 4.0) / cnt;
+    final bool fits = bsFit >= 35.0;
+    final bs = (fits ? bsFit : 34.0).clamp(34.0, 52.0);
+    final iconSz = (bs * 0.72).clamp(16.0, 26.0);
     final hdrBtnSize = iconSz.clamp(20.0, 26.0);
 
     Widget btn(IconData icon, VoidCallback onTap,
@@ -2652,8 +2882,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
 
     final Widget langPicker = Container(
-      constraints: BoxConstraints(maxWidth: dw),
-      padding: EdgeInsets.symmetric(horizontal: isLandscape ? 4.0 : 8.0),
+      padding: EdgeInsets.symmetric(horizontal: isLandscape ? 2.0 : 4.0),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(20),
@@ -2664,8 +2893,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (widget.translationService.translations.length > 1)
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: isLandscape ? 4 : 6,
-                vertical: isLandscape ? 2 : 3,
+                horizontal: isLandscape ? 4 : 5,
+                vertical: isLandscape ? 1 : 2,
               ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primary,
@@ -2681,15 +2910,51 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             ),
           SizedBox(
-              width: widget.translationService.translations.length > 1 ? 6 : 0),
+              width: widget.translationService.translations.length > 1 ? 4 : 0),
           DropdownButton<String>(
             value: widget.translationService.currentLanguageIndex.toString(),
             icon: const Icon(Icons.arrow_drop_down, size: 20),
             underline: const SizedBox(),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             style: TextStyle(
               fontSize: isLandscape ? 12 : 14,
               color: Theme.of(context).colorScheme.onSurface,
             ),
+            // Свёрнутая пилюля — только эмодзи и имя (без галочки из
+            // пунктов меню): экономит ширину, имя не распирает шапку
+            // на крупном шрифте (lingotune-025).
+            selectedItemBuilder: (BuildContext context) {
+              return <Widget>[
+                for (final translation
+                    in widget.translationService.translations)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                          _getLanguageEmoji(
+                              translation.language, translation.type),
+                          style: TextStyle(fontSize: isLandscape ? 14 : 16)),
+                      const SizedBox(width: 4),
+                      // ConstrainedBox вместо Flexible: Flexible во
+                      // флекс-ряду с неограниченной шириной (скролл-режим
+                      // шапки) роняет debug-assert, а обычная граница
+                      // эллипсирует и там, и в Spacer-режиме.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 240),
+                        child: Text(
+                          _getShortLanguageName(
+                              translation.languageName, translation.language),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: isLandscape ? 12 : 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ];
+            },
             onChanged: (String? value) async {
               if (value != null) {
                 final index = int.parse(value);
@@ -2756,20 +3021,36 @@ class _PlayerScreenState extends State<PlayerScreen>
       ),
     );
 
-    return Row(
+    // Кнопки шапки. Все — в SizedBox(bs×bs): M3 IconButton без этого
+    // держит минимум 48×48 (flutter-m3-iconbutton-48x48), и лишние пиксели
+    // распирали ряд после добавления значка визуализации (lingotune-025).
+    final buttonsRow = Row(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         if (!_isEditMode)
-          _buildCarDetectionButton(iconSize: hdrBtnSize, boxSize: bs),
+          SizedBox(
+            width: bs,
+            height: bs,
+            child: _buildCarDetectionButton(iconSize: hdrBtnSize, boxSize: bs),
+          ),
         if (!_isEditMode)
-          _buildStudyModeButton(iconSize: hdrBtnSize, boxSize: bs),
-        IconButton(
-          icon: const Icon(Icons.tune),
-          iconSize: hdrBtnSize,
-          padding: EdgeInsets.zero,
-          constraints: BoxConstraints.tightFor(width: bs, height: bs),
-          tooltip: AppLocalizations.of(context)!.studyModeOpenSettings,
-          onPressed: _openStudyModeSettings,
+          SizedBox(
+            width: bs,
+            height: bs,
+            child: _buildStudyModeButton(iconSize: hdrBtnSize, boxSize: bs),
+          ),
+        SizedBox(
+          width: bs,
+          height: bs,
+          child: IconButton(
+            icon: const Icon(Icons.tune),
+            iconSize: hdrBtnSize,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: bs, height: bs),
+            tooltip: AppLocalizations.of(context)!.studyModeOpenSettings,
+            onPressed: _openStudyModeSettings,
+          ),
         ),
         if (_isEditMode) btn(Icons.save, _saveLrcChanges),
         btn(
@@ -2779,16 +3060,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             sp.setShowTranslationFirst(!sp.showTranslationFirst);
           },
         ),
-        if (!_isEditMode && hasLyrics)
+        if (!_isEditMode && (hasLyrics || _isVideoSong))
           btn(
-            _showEqualizerView ? Icons.lyrics : Icons.graphic_eq,
-            _toggleEqualizerView,
-            color: _showEqualizerView
-                ? Theme.of(context).colorScheme.primary
-                : null,
-            tooltip: _showEqualizerView
-                ? AppLocalizations.of(context)!.showLyricsTooltip
-                : AppLocalizations.of(context)!.showEqualizerTooltip,
+            _viewModeIcon(),
+            _cycleViewMode,
+            color: _effectiveViewMode == PlayerViewMode.lyrics
+                ? null
+                : Theme.of(context).colorScheme.primary,
+            tooltip: _viewModeTooltip(),
           ),
         btn(
           Icons.text_fields,
@@ -2813,162 +3092,199 @@ class _PlayerScreenState extends State<PlayerScreen>
             }
           },
         ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, size: iconSz),
-          padding: EdgeInsets.symmetric(horizontal: (bs - iconSz) / 2),
-          constraints: BoxConstraints(minWidth: bs, minHeight: bs),
-          position: PopupMenuPosition.under,
-          onSelected: (String value) async {
-            if (value == 'autoScroll') {
-              setState(() => _autoScroll = !_autoScroll);
-            } else if (value == 'songSpeed') {
-              _showSpeedDialog();
-            } else if (value == 'lyricColors') {
-              _showLyricColorsDialog();
-            } else if (value == 'share') {
-              await _exportCurrentSong();
-            } else if (value == 'editMode') {
-              final entering = !_isEditMode;
-              setState(() => _isEditMode = entering);
-              // Озвучка перевода не нужна при простановке меток — глушим study
-              // mode с userRequested, чтобы persist-флаг тоже сбросился (иначе
-              // авто-restart в _restartStudyIfNeeded перезапустит её). Car
-              // detection не трогаем — он не мешает установке меток.
-              if (entering && _studyModeService.isActive) {
-                await _studyModeService.stop(userRequested: true);
-              }
-            } else if (value == 'edit') {
-              final saved = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (context) => TranslationEditorScreen(
-                    song: _currentSong,
-                    lyricLines: widget.lyricsService.lyricLines,
-                    translationService: widget.translationService,
-                    lyricsService: widget.lyricsService,
-                  ),
-                ),
-              );
-              if (saved == true) {
-                await _updateAllLyricsWithTranslations();
-                setState(() {});
-              }
-            } else if (value == 'add') {
-              _loadTranslationsFromFile();
-            } else if (value == 'loadText') {
-              _showTextLoaderDialog();
-            } else if (value == 'delete') {
-              await _deleteCurrentTranslation();
-            }
-          },
-          itemBuilder: (BuildContext context) {
-            final l10n = AppLocalizations.of(context)!;
-            return [
-              PopupMenuItem<String>(
-                value: 'autoScroll',
-                child: Row(
-                  children: [
-                    Icon(
-                      _autoScroll
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      size: 20,
+        SizedBox(
+          width: bs,
+          height: bs,
+          child: PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, size: iconSz),
+            padding: EdgeInsets.symmetric(horizontal: (bs - iconSz) / 2),
+            constraints: BoxConstraints(minWidth: bs, minHeight: bs),
+            position: PopupMenuPosition.under,
+            onSelected: (String value) async {
+              if (value == 'autoScroll') {
+                setState(() => _autoScroll = !_autoScroll);
+              } else if (value == 'songSpeed') {
+                _showSpeedDialog();
+              } else if (value == 'lyricColors') {
+                _showLyricColorsDialog();
+              } else if (value == 'share') {
+                await _exportCurrentSong();
+              } else if (value == 'editMode') {
+                final entering = !_isEditMode;
+                setState(() => _isEditMode = entering);
+                // Озвучка перевода не нужна при простановке меток — глушим study
+                // mode с userRequested, чтобы persist-флаг тоже сбросился (иначе
+                // авто-restart в _restartStudyIfNeeded перезапустит её). Car
+                // detection не трогаем — он не мешает установке меток.
+                if (entering && _studyModeService.isActive) {
+                  await _studyModeService.stop(userRequested: true);
+                }
+              } else if (value == 'edit') {
+                final saved = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (context) => TranslationEditorScreen(
+                      song: _currentSong,
+                      lyricLines: widget.lyricsService.lyricLines,
+                      translationService: widget.translationService,
+                      lyricsService: widget.lyricsService,
                     ),
-                    const SizedBox(width: 12),
-                    Text(l10n.autoScroll),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'songSpeed',
-                child: Row(
-                  children: [
-                    const Icon(Icons.speed, size: 20),
-                    const SizedBox(width: 12),
-                    Text(
-                        '${l10n.playbackSpeed}: ${_playbackSpeed == _playbackSpeed.roundToDouble() ? _playbackSpeed.toStringAsFixed(1) : _playbackSpeed}x'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'lyricColors',
-                child: Row(
-                  children: [
-                    const Icon(Icons.palette, size: 20),
-                    const SizedBox(width: 12),
-                    Text(l10n.lyricColors),
-                  ],
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem<String>(
-                value: 'share',
-                child: Row(
-                  children: [
-                    const Icon(Icons.share, size: 20),
-                    const SizedBox(width: 12),
-                    Text(l10n.exportCurrentSong),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'editMode',
-                child: Row(
-                  children: [
-                    Icon(_isEditMode ? Icons.edit_off : Icons.edit_note,
-                        size: 20),
-                    const SizedBox(width: 12),
-                    Text(_isEditMode ? l10n.exitEditMode : l10n.editTimestamps),
-                  ],
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem<String>(
-                value: 'edit',
-                child: Row(
-                  children: [
-                    const Icon(Icons.edit, size: 20),
-                    const SizedBox(width: 12),
-                    Text(l10n.editTranslations),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'add',
-                child: Row(
-                  children: [
-                    const Icon(Icons.archive, size: 20),
-                    const SizedBox(width: 12),
-                    Text(l10n.loadTranslationsFromFile),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'loadText',
-                child: Row(
-                  children: [
-                    const Icon(Icons.description, size: 20),
-                    const SizedBox(width: 12),
-                    Text(l10n.loadTextMenu),
-                  ],
-                ),
-              ),
-              if (widget.translationService.translations.isNotEmpty)
+                  ),
+                );
+                if (saved == true) {
+                  await _updateAllLyricsWithTranslations();
+                  setState(() {});
+                }
+              } else if (value == 'add') {
+                _loadTranslationsFromFile();
+              } else if (value == 'loadText') {
+                _showTextLoaderDialog();
+              } else if (value == 'delete') {
+                await _deleteCurrentTranslation();
+              }
+            },
+            itemBuilder: (BuildContext context) {
+              final l10n = AppLocalizations.of(context)!;
+              return [
                 PopupMenuItem<String>(
-                  value: 'delete',
+                  value: 'autoScroll',
                   child: Row(
                     children: [
-                      const Icon(Icons.delete, size: 20),
+                      Icon(
+                        _autoScroll
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
-                      Text(l10n.deleteTranslation),
+                      Text(l10n.autoScroll),
                     ],
                   ),
                 ),
-            ];
-          },
+                PopupMenuItem<String>(
+                  value: 'songSpeed',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.speed, size: 20),
+                      const SizedBox(width: 12),
+                      Text(
+                          '${l10n.playbackSpeed}: ${_playbackSpeed == _playbackSpeed.roundToDouble() ? _playbackSpeed.toStringAsFixed(1) : _playbackSpeed}x'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'lyricColors',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.palette, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.lyricColors),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem<String>(
+                  value: 'share',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.share, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.exportCurrentSong),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'editMode',
+                  child: Row(
+                    children: [
+                      Icon(_isEditMode ? Icons.edit_off : Icons.edit_note,
+                          size: 20),
+                      const SizedBox(width: 12),
+                      Text(_isEditMode
+                          ? l10n.exitEditMode
+                          : l10n.editTimestamps),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem<String>(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.edit, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.editTranslations),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'add',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.archive, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.loadTranslationsFromFile),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'loadText',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.description, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.loadTextMenu),
+                    ],
+                  ),
+                ),
+                if (widget.translationService.translations.isNotEmpty)
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.delete, size: 20),
+                        const SizedBox(width: 12),
+                        Text(l10n.deleteTranslation),
+                      ],
+                    ),
+                  ),
+              ];
+            },
+          ),
         ),
-        const Spacer(),
-        if (hd) langPicker,
       ],
+    );
+
+    // Помещается — пилюля прижата вправо, как раньше (Spacer); текст шапки
+    // ограничен масштабом 1.3 (pillW измерен именно по нему). Не помещается
+    // (крупный шрифт/узкий экран/много кнопок) — полоса скроллится пальцем
+    // (просьба Артёма, lingotune-025), текст — в полном пользовательском
+    // масштабе.
+    if (fits) {
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Row(
+          children: [
+            buttonsRow,
+            const Spacer(),
+            if (hd)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: pillW + 8),
+                child: langPicker,
+              ),
+          ],
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buttonsRow,
+          if (hd) ...[SizedBox(width: gap), langPicker],
+          const SizedBox(width: 4),
+        ],
+      ),
     );
   }
 
@@ -4134,13 +4450,28 @@ class _PlayerScreenState extends State<PlayerScreen>
                         });
                       }
 
+                      // Режим «просмотр видео» (lingotune-025): кадр
+                      // видео-урока в центре текстовой области; звуком и
+                      // позицией управляет главный плеер (VideoShadowService
+                      // лишь догоняет картинку). В edit mode принудительно
+                      // текст, как и эквалайзер.
+                      if (!_isEditMode &&
+                          _effectiveViewMode == PlayerViewMode.video) {
+                        return VideoViewWidget(
+                          videoShadow: _ensureVideoShadow(),
+                          videoPath: _currentSong.audioPath,
+                          onOpenFullscreen: _openVideoFullscreen,
+                          onTogglePlayback: _togglePlaybackFromVideo,
+                        );
+                      }
                       // Нет текста у песни — вместо голого экрана живой
                       // эквалайзер (реальный спектр музыки + фолбэк).
                       // Или текст есть, но пользователь переключился на
                       // эквалайзер кнопкой в шапке («надоело читать») —
                       // кроме режима редактирования меток.
                       if (lines.isEmpty ||
-                          (_showEqualizerView && !_isEditMode)) {
+                          (_effectiveViewMode == PlayerViewMode.equalizer &&
+                              !_isEditMode)) {
                         return AudioEqualizerWidget(
                           player: widget.audioService.player,
                           hint: lines.isEmpty

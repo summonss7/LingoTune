@@ -2340,6 +2340,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get showLyricsTooltip => 'Afișează versurile';
 
   @override
+  String get showVideoViewTooltip => 'Arată videoclipul';
+
+  @override
+  String get videoUnavailable => 'Videoclip indisponibil';
+
+  @override
+  String get openVideoFullscreenTooltip => 'Videoclip pe tot ecranul';
+
+  @override
   String get abRepeatTooltipIdle => 'Repetă fragmentul (A–B)';
 
   @override

@@ -2,7 +2,7 @@ name: lingotune
 description: Language learning through music application
 
 publish_to: 'none'
-version: 5.12.6
+version: 5.12.7
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -17,6 +17,9 @@ dependencies:
   cupertino_icons: ^1.0.2
 
   just_audio: ^0.9.36
+  # Режим «просмотр видео» (lingotune-025): рендер видеодорожки видео-уроков
+  # теневым плеером без звука (звук остаётся у just_audio/AudioService).
+  video_player: ^2.9.2
   audio_service: ^0.18.12
   audio_session: ^0.1.18
   record: ^7.1.1

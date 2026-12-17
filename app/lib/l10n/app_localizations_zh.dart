@@ -2340,6 +2340,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showLyricsTooltip => '显示歌词';
 
   @override
+  String get showVideoViewTooltip => '显示视频';
+
+  @override
+  String get videoUnavailable => '视频不可用';
+
+  @override
+  String get openVideoFullscreenTooltip => '全屏视频';
+
+  @override
   String get abRepeatTooltipIdle => '重复片段 (A–B)';
 
   @override

@@ -638,8 +638,22 @@ audio_session-end + sweep — политика lingotune-011 не тронута
 - No-lyrics **equalizer** (v5.9.0): `widgets/audio_equalizer_widget.dart`
   replaces the bare screen in `PlayerScreen` when `lyricLines` is empty.
   Since v5.10.0 it dances to the REAL audio (see «Audio visualizer» below)
-  and a header button toggles lyrics ↔ equalizer on ANY song (persisted
-  `playerShowEqualizer`; hidden in edit-timestamps mode).
+  and a header button cycles view modes on ANY song (persisted
+  `playerViewMode` — migrated from the old bool `playerShowEqualizer`).
+  Since lingotune-025 the cycle is lyrics → equalizer → video → lyrics:
+  «video» only exists for video lessons (`isVideoFile`, see
+  `utils/player_view_mode.dart`); hidden in edit-timestamps mode.
+
+- **Video view** (lingotune-025): `services/video_shadow_service.dart` +
+  `widgets/video_view_widget.dart`. A shadow `video_player` controller plays
+  the same file MUTED and follows the master `AudioService` player
+  (play/pause/seek/speed/end-of-loop — 500 ms tick, ±400 ms tolerance);
+  sound/position/loops stay owned by `AudioService`. Inline widget =
+  `VideoViewWidget` in the lyrics area; `VideoFullscreenPage` opens
+  automatically on landscape orientation (`didChangeMetrics` in
+  PlayerScreen) and closes on portrait; tap on video toggles the MASTER
+  player. The inline widget owns the decoder lifecycle (`stop()` on
+  unmount); `PlayerScreen` disposes the service in `dispose()`.
 
 ## Audio visualizer (`AudioVisualizerService` + `AudioVisualizerPlugin`, v5.10.0)
 
@@ -708,7 +722,7 @@ Run `flutter pub get` after modifying `app/pubspec.yaml`
   - **Visualizer**: `AudioVisualizerService` (native FFT → equalizer bars, v5.10.0)
 - **screens/**: UI screens (SongLibraryScreen, PlayerScreen, PlaylistScreen, PlaylistSongsScreen, SettingsScreen, LyricGeneratorDialog, TextLoaderDialog, TranslationEditorScreen, VoicePackagesScreen, CarCalibrationScreen)
 - **screens/helpers/**: Helper classes for complex screens (SongImportHelper, PlayerImportHelper, PlayerPlaylistHelper, PlayerTranslationHelper, SongTranslationLoader, CoverArtHelper, PlaylistImportHelper)
-- **widgets/**: Reusable components (SongListTile, EmptyLibraryWidget, MiniPlayerWidget, LyricLineWidget, AudioEqualizerWidget, GenerationOptionsWidget, GenerationProgressWidget, LibraryManagerWidget, BatchSelectionWidget, LoadingWidget, LyricsSearchDialog, SongSortWidget, SelectionModeActions, AbRepeatSliderTrackShape (A–B highlight on the position slider, v5.12.0) + `widgets/settings/` (ApiSettingsTile, TextSettingsSection, DefaultAutoScrollFocusOffsetControl)
+- **widgets/**: Reusable components (SongListTile, EmptyLibraryWidget, MiniPlayerWidget, LyricLineWidget, AudioEqualizerWidget, GenerationOptionsWidget, GenerationProgressWidget, LibraryManagerWidget, BatchSelectionWidget, LoadingWidget, LyricsSearchDialog, SongSortWidget, SelectionModeActions, VideoViewWidget + VideoFullscreenPage (video-lesson picture, lingotune-025), AbRepeatSliderTrackShape (A–B highlight on the position slider, v5.12.0) + `widgets/settings/` (ApiSettingsTile, TextSettingsSection, DefaultAutoScrollFocusOffsetControl)
 - **theme/**: Amethyst gradient skin — `AppGradients` ThemeExtension, `AmethystPalette`, context helpers (`isAmethystSkin`, `appBarColor`, `amethystCardDecoration`)
 - **utils/**: Utility functions (SnackBarHelper, LrcFormatter, LanguageHelpers, TtsEngineHelper, Fft, LyricColors — palette + presets for custom lyric-line text colors, see `SettingsProvider.useCustomLyricColors` / `originalTextColor` / `translationTextColor`; since v5.8.10 also the ACTIVE line's highlight color `SettingsProvider.activeLineColor` — applied WITHOUT the `useCustomLyricColors` toggle, overriding the theme default incl. Amethyst's `activeLineHighlight`; since v5.10.0 `AudioBandProcessor` — spectrum frames → equalizer bars: attack/release, adaptive gain, beat detection, peak caps, unit-tested)
 - **constants/**: Constants and configuration (DeepSeekPrompts, GenerationConstants)

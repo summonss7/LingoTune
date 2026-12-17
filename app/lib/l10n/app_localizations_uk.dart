@@ -2340,6 +2340,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get showLyricsTooltip => 'Показати текст пісні';
 
   @override
+  String get showVideoViewTooltip => 'Показати відео';
+
+  @override
+  String get videoUnavailable => 'Відео недоступне';
+
+  @override
+  String get openVideoFullscreenTooltip => 'Відео на весь екран';
+
+  @override
   String get abRepeatTooltipIdle => 'Повтор відрізка (A–B)';
 
   @override
