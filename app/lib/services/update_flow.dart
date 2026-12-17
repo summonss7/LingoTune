@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_info.dart';
 import '../l10n/app_localizations.dart';
+import 'apk_installer.dart';
 import 'update_service.dart';
 
 /// Оркестрация проверки обновлений: авто-чек при старте (не чаще раза в час,
@@ -182,7 +182,7 @@ class UpdateFlow {
         return;
       }
       if (!context.mounted) return;
-      _promptInstall(context, path);
+      _installAutomatically(context, path);
     };
 
     unawaited(
@@ -198,57 +198,31 @@ class UpdateFlow {
     );
   }
 
-  static Future<void> _promptInstall(BuildContext context, String path) async {
-    final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
-    final install = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.download_done, size: 28),
-            const SizedBox(width: 12),
-            Expanded(child: Text(l10n.updateDownloaded)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.later),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              l10n.install,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (install != true) return;
-
-    try {
-      final result = await OpenFilex.open(path);
-      if (result.type != ResultType.done) {
-        debugPrint('✗ UpdateFlow: install start failed: ${result.message}');
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(l10n.updateInstallFailed),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('✗ UpdateFlow: OpenFilex error: $e');
-      messenger.showSnackBar(
+  /// Автоматическая установка скачанного обновления (lingotune-026): без
+  /// промежуточного вопроса «установить?» — APK уже скачан, приложение
+  /// перезагрузится само. Разрешение «установка из этого источника»
+  /// проверяется на входе; если его нет — диалог превращается в
+  /// подсказку «выдай один раз в настройках» и сам продолжает после
+  /// возврата в приложение (как в LeCards, CARDS/020).
+  static void _installAutomatically(BuildContext context, String path) {
+    if (!ApkInstaller.isSupported) {
+      // Не Android — установщика нет; честная плашка вместо молчания.
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.updateInstallFailed),
           backgroundColor: Colors.red,
         ),
       );
+      return;
     }
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _InstallApkDialog(apkPath: path),
+      ),
+    );
   }
 
   static Future<void> _openInBrowser(String url, BuildContext context) async {
@@ -363,6 +337,148 @@ class _UpdateProgressDialogState extends State<_UpdateProgressDialog> {
                   },
             child: Text(l10n.cancel),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Диалог авто-установки скачанного APK (lingotune-026): проверяет
+/// системное разрешение, ставит APK через PackageInstaller и следит за
+/// результатом. При удачной замене пакета процесс убивает система (и
+/// перезапускает нативный приёмник) — диалог просто не доживает.
+///
+/// Нет разрешения → подсказка + кнопка в системные настройки; после
+/// возврата в приложение (didChangeAppLifecycleState resumed) проверка
+/// повторяется сама и установка продолжается — как в LeCards (CARDS/020:
+/// живое состояние разрешения, а не «мы когда-то просили»).
+class _InstallApkDialog extends StatefulWidget {
+  const _InstallApkDialog({required this.apkPath});
+
+  final String apkPath;
+
+  @override
+  State<_InstallApkDialog> createState() => _InstallApkDialogState();
+}
+
+class _InstallApkDialogState extends State<_InstallApkDialog>
+    with WidgetsBindingObserver {
+  bool _needPermission = false;
+  bool _installing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ApkInstaller.onInstallResult = _onNativeResult;
+    _checkPermissionAndInstall();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (ApkInstaller.onInstallResult == _onNativeResult) {
+      ApkInstaller.onInstallResult = null;
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Вернулись из системных настроек с выданным разрешением — установка
+    // продолжается сама, без повторного нажатия.
+    if (state == AppLifecycleState.resumed && _needPermission && !_installing) {
+      _checkPermissionAndInstall();
+    }
+  }
+
+  Future<void> _checkPermissionAndInstall() async {
+    final granted = await ApkInstaller.canRequestPackageInstalls();
+    if (!mounted) return;
+    if (granted) {
+      await _startInstall();
+    } else {
+      setState(() => _needPermission = true);
+    }
+  }
+
+  Future<void> _startInstall() async {
+    setState(() {
+      _needPermission = false;
+      _installing = true;
+    });
+    final ok = await ApkInstaller.installApk(widget.apkPath);
+    if (!mounted) return;
+    if (!ok) {
+      _fail(AppLocalizations.of(context)!.updateInstallFailed);
+    }
+    // ok == true: дальше решает система — или тихая замена и перезапуск,
+    // или системный экран подтверждения; результат придёт в
+    // _onNativeResult (или процесс перезапустится нативной стороной).
+  }
+
+  void _onNativeResult(ApkInstallResult result, String? message) {
+    if (!mounted) return;
+    if (result == ApkInstallResult.success) {
+      Navigator.of(context, rootNavigator: true).pop();
+      return;
+    }
+    _fail(message == null || message.trim().isEmpty
+        ? AppLocalizations.of(context)!.updateInstallFailed
+        : AppLocalizations.of(context)!
+            .updateInstallFailedMsg(message.trim()));
+  }
+
+  void _fail(String text) {
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context, rootNavigator: true).pop();
+    messenger.showSnackBar(
+      SnackBar(content: Text(text), backgroundColor: Colors.red),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.system_update, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text(l10n.updateDownloaded)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_needPermission) ...[
+              Text(l10n.updateNeedPermission),
+            ] else ...[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                l10n.updateInstalling,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (_needPermission) ...[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.later),
+            ),
+            TextButton(
+              onPressed: () => ApkInstaller.openInstallPermissionSettings(),
+              child: Text(
+                l10n.updateOpenPermissionSettings,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -134,7 +134,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final AudioService _audioService = AudioService();
   final LyricsService _lyricsService = LyricsService();
   final TranslationService _translationService = TranslationService();
@@ -271,11 +271,13 @@ class _MainScreenState extends State<MainScreen> {
 
     _loadInitialScreen();
 
+    WidgetsBinding.instance.addObserver(this);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initBackgroundAudioService();
       // Тихая проверка обновлений через 5 с после старта (не чаще раза в
-      // сутки); диалог «доступна новая версия» всплывает поверх текущего
-      // экрана, если вышла новая версия.
+      // час, lingotune-008); диалог «доступна новая версия» всплывает
+      // поверх текущего экрана, если вышла новая версия.
       Future.delayed(const Duration(seconds: 5), () {
         if (mounted) {
           UpdateFlow.maybeAutoCheck(context);
@@ -285,7 +287,21 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Автопроверка обновлений на каждом ВОЗВРАТЕ в приложение
+    // (lingotune-026): Android держит процесс живым часами и днями, и
+    // свежий релиз между заходами не обнаруживался — «программа не
+    // увидела обновления». Метка троттлинга персистентная, так что это
+    // не чаще раза в час; сами проверки тихие (как в LeCards 3.17.1,
+    // CARDS/027).
+    if (state == AppLifecycleState.resumed && mounted) {
+      UpdateFlow.maybeAutoCheck(context);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _backgroundHandler?.dispose();
     _audioService.dispose();
     _lyricsService.dispose();

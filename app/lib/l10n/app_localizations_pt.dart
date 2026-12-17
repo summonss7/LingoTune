@@ -2307,6 +2307,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get updateInstallFailed => 'Não foi possível iniciar a instalação. Abra o APK baixado manualmente.';
 
   @override
+  String get updateInstalling => 'Instalando a atualização…';
+
+  @override
+  String get updateNeedPermission => 'É necessária uma permissão única: permita que o LingoTune instale aplicativos desta fonte nas configurações do sistema e volte — a atualização continuará sozinha.';
+
+  @override
+  String get updateOpenPermissionSettings => 'Abrir configurações';
+
+  @override
+  String updateInstallFailedMsg(Object message) {
+    return 'Atualização não instalada: $message';
+  }
+
+  @override
   String get updateSource => 'Fonte de atualizações';
 
   @override

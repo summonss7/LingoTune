@@ -2307,6 +2307,20 @@ class AppLocalizationsUk extends AppLocalizations {
   String get updateInstallFailed => 'Не вдалося розпочати встановлення. Відкрийте завантажений APK вручну.';
 
   @override
+  String get updateInstalling => 'Встановлення оновлення…';
+
+  @override
+  String get updateNeedPermission => 'Потрібен одноразовий дозвіл: дозвольте LingoTune встановлювати застосунки з цього джерела в системних налаштуваннях і поверніться — оновлення продовжиться саме.';
+
+  @override
+  String get updateOpenPermissionSettings => 'Відкрити налаштування';
+
+  @override
+  String updateInstallFailedMsg(Object message) {
+    return 'Оновлення не встановлено: $message';
+  }
+
+  @override
   String get updateSource => 'Джерело оновлень';
 
   @override

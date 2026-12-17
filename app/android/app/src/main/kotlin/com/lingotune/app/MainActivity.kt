@@ -8,6 +8,7 @@ class MainActivity : AudioServiceActivity() {
     private val becomingNoisyPlugin = BecomingNoisyPlugin()
     private val audioModePlugin = AudioModePlugin()
     private val audioVisualizerPlugin = AudioVisualizerPlugin()
+    private val updateInstallerPlugin = UpdateInstallerPlugin()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,5 +33,10 @@ class MainActivity : AudioServiceActivity() {
         // fallback-подтверждение «звонка нет» для самолечения залипших
         // call-пауз, когда TelephonyManager-детектор недоступен (v5.8.11).
         flutterEngine.plugins.add(audioModePlugin)
+        // Установка скачанных APK-обновлений системным PackageInstaller'ом
+        // (MethodChannel "lingotune/update_installer", lingotune-026): замена
+        // open_filex/ACTION_VIEW, который молча падал на ряде ROM без
+        // системного разрешения «установка из этого источника».
+        flutterEngine.plugins.add(updateInstallerPlugin)
     }
 }

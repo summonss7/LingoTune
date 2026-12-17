@@ -2307,6 +2307,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateInstallFailed => '无法开始安装。请手动打开已下载的 APK。';
 
   @override
+  String get updateInstalling => '正在安装更新…';
+
+  @override
+  String get updateNeedPermission => '需要一次性权限：请在系统设置中允许 LingoTune 安装来自此来源的应用，然后返回——更新将自动继续。';
+
+  @override
+  String get updateOpenPermissionSettings => '打开设置';
+
+  @override
+  String updateInstallFailedMsg(Object message) {
+    return '更新未安装：$message';
+  }
+
+  @override
   String get updateSource => '更新来源';
 
   @override

@@ -2307,6 +2307,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateInstallFailed => 'تعذّر بدء التثبيت. افتح ملف APK الذي تم تنزيله يدويًا.';
 
   @override
+  String get updateInstalling => 'جارٍ تثبيت التحديث…';
+
+  @override
+  String get updateNeedPermission => 'يلزم إذن لمرة واحدة: اسمح لـ LingoTune بتثبيت التطبيقات من هذا المصدر في إعدادات النظام ثم عُد — سيُتابع التحديث تلقائيًا.';
+
+  @override
+  String get updateOpenPermissionSettings => 'فتح الإعدادات';
+
+  @override
+  String updateInstallFailedMsg(Object message) {
+    return 'لم يتم تثبيت التحديث: $message';
+  }
+
+  @override
   String get updateSource => 'مصدر التحديث';
 
   @override

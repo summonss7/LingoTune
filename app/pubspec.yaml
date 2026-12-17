@@ -2,7 +2,7 @@ name: lingotune
 description: Language learning through music application
 
 publish_to: 'none'
-version: 5.12.7
+version: 5.12.9
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -40,9 +40,9 @@ dependencies:
   device_info_plus: ^10.1.0
   flutter_tts: ^4.2.0
   sherpa_onnx: ^1.13.3
-  # Автообновление: установка скачанного APK (open_filex) и фолбэк «открыть
-  # страницу релиза в браузере» (url_launcher).
-  open_filex: ^4.5.0
+  # Автообновление: фолбэк «открыть страницу релиза в браузере»
+  # (url_launcher); сама установка APK — нативный PackageInstaller
+  # (lingotune-026), open_filex больше не нужен.
   url_launcher: ^6.3.1
   # Автообновление: сверка sha256 скачанного APK с манифестом центра Aila.
   crypto: ^3.0.3

@@ -62,9 +62,17 @@ class VideoShadowService {
       // content:// (SAF) идёт через network-тип: DefaultDataSource media3
       // сам разруливает content://; обычный путь — через файловый источник.
       // Ровно как AudioService.loadSong выбирает setUrl/setFilePath.
+      //
+      // mixWithOthers — критично (lingotune-026): без него теневой ExoPlayer
+      // играет с handleAudioFocus=true и по sync-тику ОТБИРАЕТ audio focus у
+      // главного плеера — just_audio честно ставит паузу через ~0.5 с после
+      // play, видео-урок слушался «по одной секунде».
+      final options = VideoPlayerOptions(mixWithOthers: true);
       final controller = path.startsWith('content://')
-          ? VideoPlayerController.networkUrl(Uri.parse(path))
-          : VideoPlayerController.file(File(path));
+          ? VideoPlayerController.networkUrl(Uri.parse(path),
+              videoPlayerOptions: options)
+          : VideoPlayerController.file(File(path),
+              videoPlayerOptions: options);
       await controller.initialize();
       if (_loadingPath != token) {
         // Песня уже сменилась, пока грузились — результат не нужен.

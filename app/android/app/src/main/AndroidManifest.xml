@@ -86,6 +86,11 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
+        <!-- Результат установки APK-обновления (PackageInstaller, lingotune-026):
+             явный интент из PendingIntent сессии, поэтому не экспортируется. -->
+        <receiver
+            android:name="com.lingotune.app.UpdateInstallReceiver"
+            android:exported="false"/>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -2307,6 +2307,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get updateInstallFailed => 'Instalarea nu a putut fi pornită. Deschideți manual APK-ul descărcat.';
 
   @override
+  String get updateInstalling => 'Se instalează actualizarea…';
+
+  @override
+  String get updateNeedPermission => 'Este nevoie de o permisiune unică: permiteți LingoTune să instaleze aplicații din această sursă în setările sistemului, apoi reveniți — actualizarea va continua singură.';
+
+  @override
+  String get updateOpenPermissionSettings => 'Deschide setările';
+
+  @override
+  String updateInstallFailedMsg(Object message) {
+    return 'Actualizarea nu a fost instalată: $message';
+  }
+
+  @override
   String get updateSource => 'Sursă de actualizări';
 
   @override
