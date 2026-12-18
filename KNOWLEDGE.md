@@ -676,8 +676,8 @@ audio_session-end + sweep — политика lingotune-011 не тронута
 - **Video view** (lingotune-025): `services/video_shadow_service.dart` +
   `widgets/video_view_widget.dart`. A shadow `video_player` controller plays
   the same file MUTED and follows the master `AudioService` player
-  (play/pause/seek/speed/end-of-loop — 500 ms tick, ±400 ms tolerance);
-  sound/position/loops stay owned by `AudioService`. Inline widget =
+  (play/pause/seek/speed/end-of-loop — 500 ms tick); sound/position/loops
+  stay owned by `AudioService`. Inline widget =
   `VideoViewWidget` in the lyrics area; `VideoFullscreenPage` opens
   automatically on landscape orientation (`didChangeMetrics` in
   PlayerScreen) and closes on portrait; tap on video toggles the MASTER
@@ -688,6 +688,24 @@ audio_session-end + sweep — политика lingotune-011 не тронута
   the plugin's default `handleAudioFocus=true` made the muted shadow steal
   audio focus from the master player on its first sync-tick — just_audio
   dutifully paused, so video lessons "played one second and paused".
+  Smooth video (v5.12.10, lingotune-027) — two fixes after "video
+  stutters while the sound stays fine":
+  1. The MASTER player no longer decodes the video track at all:
+     `just_audio` is vendored at `app/packages/just_audio` (see
+     `LINGOTUNE-PATCH.md` there) with `.setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,
+     true)` in `ensurePlayerInitialized()`. Upstream just_audio builds
+     ExoPlayer with the default renderers factory — video renderers
+     included — so playing a video file decoded it TWICE (the master has
+     no video surface: its decode was pure waste that starved the
+     shadow's renderer on slower devices). Re-apply the patch by hand
+     whenever upgrading the vendored package.
+  2. Soft sync instead of a seek storm: the shadow STARTS from the
+     master's position, and small drift (≤1200 ms) is corrected by
+     PLAYBACK SPEED (`playbackSpeedFor`: ±10 % max slew, 2 s converge
+     window, 25 ms deadband — muted, so nobody hears it). Every hard seek
+     froze the frame for a fraction of a second on weak decoders; now
+     `seekTo` fires only beyond 1200 ms (user seek / loop restart) or at
+     the video's own end while the master keeps looping.
 
 ## Audio visualizer (`AudioVisualizerService` + `AudioVisualizerPlugin`, v5.10.0)
 
@@ -736,6 +754,15 @@ Use `WidgetsBinding.instance.addPostFrameCallback()` for operations after first 
 ## Dependencies Management
 
 Run `flutter pub get` after modifying `app/pubspec.yaml`
+
+- `just_audio` is a VENDORED path dependency: `app/packages/just_audio`
+  (upstream 0.9.44 + one LingoTune patch — description and upgrade
+  procedure in `app/packages/just_audio/LINGOTUNE-PATCH.md`; the patch
+  disables video-track selection so the master player never decodes
+  video in vain, lingotune-027). The vendored copy's upstream
+  `test/` folder is deleted on purpose (mockito dev deps are absent) and
+  its `analysis_options.yaml` is stubbed so the app's analyzer stays
+  at the 229/0 baseline.
 
 ---
 
