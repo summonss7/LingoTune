@@ -1,0 +1,3 @@
+# LingoTune vendored copy (lingotune-027): upstream code — host lints
+# (flutter_lints, pub-cache dev dependencies) do not apply here; the
+# analyzer reports only real errors/warnings, not upstream style infos.

@@ -2,7 +2,7 @@ name: lingotune
 description: Language learning through music application
 
 publish_to: 'none'
-version: 5.12.9
+version: 5.12.10
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -16,7 +16,13 @@ dependencies:
 
   cupertino_icons: ^1.0.2
 
-  just_audio: ^0.9.36
+  # Вендорная копия just_audio 0.9.44 (pub.dev) с патчем lingotune-027:
+  # видео-треки не выбираются вовсе — главный плеер не декодирует
+  # видеодорожку вхолостую (двойной декод рвал видео рывками в режиме
+  # «просмотр видео»). Апгрейд вручную: обновить packages/just_audio и
+  # заново наложить патч (описание — packages/just_audio/LINGOTUNE-PATCH.md).
+  just_audio:
+    path: packages/just_audio
   # Режим «просмотр видео» (lingotune-025): рендер видеодорожки видео-уроков
   # теневым плеером без звука (звук остаётся у just_audio/AudioService).
   video_player: ^2.9.2

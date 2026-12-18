@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.9';
+  static const String version = '5.12.10';
 
-  static const String versionCode = '253';
+  static const String versionCode = '254';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -86,6 +86,7 @@ class AppInfo {
     '↔️ Player header no longer overflows: all buttons get equal compact sizes, the language pill shrinks gracefully, and on very large fonts the whole strip can be dragged with a finger',
     '🔧 Fix: video lessons no longer pause after ~1 second in "watch video" mode (the shadow video decoder was stealing audio focus from the main player)',
     '⬆️ Auto-update is now truly automatic: rechecks on every app open and every return to the app, downloads with progress and installs via the system PackageInstaller; afterwards the app reopens by itself (or by a one-tap "open" notification where the system blocks auto-restart); one-time system permission to install from this source',
+    '🎬 Fix: "watch video" mode no longer stutters while the sound stays smooth — the player no longer decodes the same video twice, and the picture now glides to keep up with the sound instead of freezing into place with seeks',
   ];
 
   static const List<String> supportedLanguages = [
