@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Повтор відрізка увімкнено:",
       "abRepeatCleared": "Повтор відрізка вимкнено",
       "abRepeatTooShort": "Відрізок занадто короткий — просуньтеся хоча б на 1 с",
-      "abRepeatUnavailableStudy": "Недоступно під час активного режиму вивчення"
+      "abRepeatUnavailableStudy": "Недоступно під час активного режиму вивчення",
+      "nestedPlaylistsCount": "Вкладених плейлистів: {count}",
+      "playGroup": "Відтворити все",
+      "openGroupSongs": "Відкрити пісні плейлиста",
+      "movePlaylistInto": "Перемістити в…",
+      "movePlaylistToTop": "Винести на верхній рівень",
+      "playlistDragHint": "Утримуйте плейлист і перетягніть на інший — він вкладеться всередину",
+      "playlistDropToTopLevel": "Відпустіть тут — плейлист вийде на верхній рівень",
+      "playlistMovedInto": "«{name}» переміщено в «{parent}»",
+      "playlistMovedToTop": "«{name}» винесено на верхній рівень",
+      "playlistMoveRejected": "Плейлист не можна вкласти в самого себе або у свій вкладений",
+      "playlistNoMoveTargets": "Немає іншого плейлиста, куди можна вкласти",
+      "deleteGroupWarning": "Вкладені плейлисти залишаться — їх буде винесено на верхній рівень."
 }

@@ -2385,4 +2385,46 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Indisponible quand le mode étude est actif';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Sous-playlists : $count';
+  }
+
+  @override
+  String get playGroup => 'Tout lire';
+
+  @override
+  String get openGroupSongs => 'Ouvrir les chansons de la playlist';
+
+  @override
+  String get movePlaylistInto => 'Déplacer dans…';
+
+  @override
+  String get movePlaylistToTop => 'Sortir au niveau supérieur';
+
+  @override
+  String get playlistDragHint => 'Maintenez une playlist, déposez-la sur une autre pour créer une sous-playlist';
+
+  @override
+  String get playlistDropToTopLevel => 'Relâchez ici pour sortir la playlist au niveau supérieur';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '« $name » déplacée dans « $parent »';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '« $name » sortie au niveau supérieur';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Une playlist ne peut pas être imbriquée dans elle-même ou dans une de ses sous-playlists';
+
+  @override
+  String get playlistNoMoveTargets => 'Aucune autre playlist dans laquelle la placer';
+
+  @override
+  String get deleteGroupWarning => 'Les sous-playlists seront conservées et remontées au niveau supérieur.';
 }

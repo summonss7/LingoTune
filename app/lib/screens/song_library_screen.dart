@@ -40,6 +40,7 @@ import 'package:lingotune/services/export_import_service.dart'
 import 'helpers/song_import_helper.dart';
 import 'helpers/cover_art_helper.dart';
 import 'helpers/song_translation_loader.dart';
+import '../utils/playlist_tree.dart';
 
 class SongLibraryScreen extends StatefulWidget {
   final AudioService audioService;
@@ -1286,8 +1287,26 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
     );
   }
 
+  /// Название плейлиста в диалогах «добавить в плейлист»: вложенные
+  /// (lingotune-028) — с отступом своей глубины.
+  Widget _nestedPlaylistTitle(Playlist playlist, Map<String, int> depthOf) {
+    return Padding(
+      padding: EdgeInsets.only(left: 16.0 * (depthOf[playlist.id] ?? 0)),
+      child: Text(playlist.name),
+    );
+  }
+
   Future<void> _addToPlaylist(Song song) async {
     final playlists = await _playlistService.getAllPlaylists();
+    // Вложенные плейлисты (lingotune-028) показываем с отступом их глубины.
+    final depthOf = <String, int>{
+      for (final row in flattenPlaylistTree(
+        buildPlaylistTree(playlists),
+        expandedIds: {for (final p in playlists) p.id},
+      ))
+        row.playlist.id: row.depth,
+    };
+
     final Map<String, bool> playlistStatus = {};
 
     for (final playlist in playlists) {
@@ -1318,7 +1337,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
                   coverArtVersion: playlist.coverArtVersion,
                   size: 56,
                 ),
-                title: Text(playlist.name),
+                title: _nestedPlaylistTitle(playlist, depthOf),
                 trailing: isInPlaylist
                     ? const Icon(
                         Icons.check_circle,
@@ -2301,6 +2320,14 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
   Future<void> _addSelectedSongsToPlaylist() async {
     final l10n = AppLocalizations.of(context)!;
     final playlists = await _playlistService.getAllPlaylists();
+    // Вложенные плейлисты (lingotune-028) показываем с отступом их глубины.
+    final depthOf = <String, int>{
+      for (final row in flattenPlaylistTree(
+        buildPlaylistTree(playlists),
+        expandedIds: {for (final p in playlists) p.id},
+      ))
+        row.playlist.id: row.depth,
+    };
 
     if (!mounted) return;
 
@@ -2319,7 +2346,7 @@ class _SongLibraryScreenState extends State<SongLibraryScreen> {
               final playlist = playlists[index];
               return ListTile(
                 leading: Icon(_getPlaylistIcon(playlist.icon)),
-                title: Text(playlist.name),
+                title: _nestedPlaylistTitle(playlist, depthOf),
                 onTap: () async {
                   try {
                     for (var song in _selectedSongs.values) {

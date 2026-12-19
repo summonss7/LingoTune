@@ -2385,4 +2385,46 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Indisponível com o modo de estudo ativo';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Playlists dentro: $count';
+  }
+
+  @override
+  String get playGroup => 'Reproduzir tudo';
+
+  @override
+  String get openGroupSongs => 'Abrir músicas da playlist';
+
+  @override
+  String get movePlaylistInto => 'Mover para…';
+
+  @override
+  String get movePlaylistToTop => 'Mover para o nível principal';
+
+  @override
+  String get playlistDragHint => 'Toque e segure uma playlist e solte sobre outra para aninhar';
+
+  @override
+  String get playlistDropToTopLevel => 'Solte aqui para mover a playlist para o nível principal';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '\"$name\" movida para \"$parent\"';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '\"$name\" movida para o nível principal';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Uma playlist não pode ser aninhada nela mesma nem em uma de suas playlists';
+
+  @override
+  String get playlistNoMoveTargets => 'Não há outra playlist onde aninhá-la';
+
+  @override
+  String get deleteGroupWarning => 'As playlists aninhadas serão mantidas e movidas para o nível principal.';
 }

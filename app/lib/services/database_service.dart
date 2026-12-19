@@ -49,7 +49,7 @@ class DatabaseService {
       try {
         return await openDatabase(
           databasePath,
-          version: 12,
+          version: 13,
           onCreate: (db, version) async {
             await db.execute('''
           CREATE TABLE songs (
@@ -94,7 +94,8 @@ class DatabaseService {
             musicFolderPath TEXT,
             lyricsFolderPath TEXT,
             coverArtPath TEXT,
-            coverArtVersion INTEGER DEFAULT 0
+            coverArtVersion INTEGER DEFAULT 0,
+            parentId TEXT
           )
         ''');
 
@@ -230,6 +231,14 @@ class DatabaseService {
             SET addedAt = (SELECT s.createdAt FROM songs s WHERE s.id = playlist_songs.songId)
           ''');
             }
+
+            if (oldVersion < 13) {
+              // Вложенность плейлистов (lingotune-028): родитель группы, NULL —
+              // верхний уровень. Существующие плейлисты остаются там, где были.
+              await db.execute(
+                'ALTER TABLE playlists ADD COLUMN parentId TEXT',
+              );
+            }
           },
         );
       } on DatabaseException catch (e) {
@@ -253,21 +262,27 @@ class DatabaseService {
   Future<void> _insertDefaultPlaylists(Database db) async {
     final now = DateTime.now().toIso8601String();
 
-    await db.insert('playlists', {
-      'id': 'all_songs',
-      'name': 'All Songs',
-      'icon': 'library_music',
-      'isSystem': 1,
-      'createdAt': now,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await db.insert(
+        'playlists',
+        {
+          'id': 'all_songs',
+          'name': 'All Songs',
+          'icon': 'library_music',
+          'isSystem': 1,
+          'createdAt': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore);
 
-    await db.insert('playlists', {
-      'id': 'favorites',
-      'name': 'Favorites',
-      'icon': 'favorite',
-      'isSystem': 1,
-      'createdAt': now,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await db.insert(
+        'playlists',
+        {
+          'id': 'favorites',
+          'name': 'Favorites',
+          'icon': 'favorite',
+          'isSystem': 1,
+          'createdAt': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<bool> insertSong(Song song) async {
@@ -336,8 +351,7 @@ class DatabaseService {
     final hasLyrics = hasLyricsValue == 1 || hasLyricsValue == true;
 
     final isInLibraryValue = maps[0]['isInLibrary'];
-    final isInLibrary =
-        isInLibraryValue == null ||
+    final isInLibrary = isInLibraryValue == null ||
         isInLibraryValue == 1 ||
         isInLibraryValue == true;
 
@@ -391,20 +405,9 @@ class DatabaseService {
       orderBy: 'createdAt ASC',
     );
 
-    return List.generate(maps.length, (i) {
-      return Playlist(
-        id: maps[i]['id'] as String,
-        name: maps[i]['name'] as String,
-        icon: maps[i]['icon'] as String?,
-        isSystem: maps[i]['isSystem'] as int == 1,
-        createdAt: DateTime.parse(maps[i]['createdAt'] as String),
-        songCount: maps[i]['songCount'] as int? ?? 0,
-        musicFolderPath: maps[i]['musicFolderPath'] as String?,
-        lyricsFolderPath: maps[i]['lyricsFolderPath'] as String?,
-        coverArtPath: maps[i]['coverArtPath'] as String?,
-        coverArtVersion: maps[i]['coverArtVersion'] as int? ?? 0,
-      );
-    });
+    // Строка БД — тот же JSON модели (insert/update пишут toJson без
+    // преобразований): маппинг полей живёт в одном месте, в fromJson.
+    return [for (final row in maps) Playlist.fromJson(row)];
   }
 
   Future<Playlist?> getPlaylist(String id) async {
@@ -417,18 +420,7 @@ class DatabaseService {
 
     if (maps.isEmpty) return null;
 
-    return Playlist(
-      id: maps[0]['id'] as String,
-      name: maps[0]['name'] as String,
-      icon: maps[0]['icon'] as String?,
-      isSystem: maps[0]['isSystem'] as int == 1,
-      createdAt: DateTime.parse(maps[0]['createdAt'] as String),
-      songCount: maps[0]['songCount'] as int? ?? 0,
-      musicFolderPath: maps[0]['musicFolderPath'] as String?,
-      lyricsFolderPath: maps[0]['lyricsFolderPath'] as String?,
-      coverArtPath: maps[0]['coverArtPath'] as String?,
-      coverArtVersion: maps[0]['coverArtVersion'] as int? ?? 0,
-    );
+    return Playlist.fromJson(maps[0]);
   }
 
   Future<void> insertPlaylist(Playlist playlist) async {
@@ -450,9 +442,27 @@ class DatabaseService {
     );
   }
 
+  /// Удаляет плейлист. Вложенные в него (lingotune-028) остаются — они
+  /// поднимаются на уровень удалённого. Перепривязка и удаление — одна
+  /// транзакция, чтобы между ними не осталось «осиротевших».
   Future<void> deletePlaylist(String id) async {
     final db = await database;
-    await db.delete('playlists', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'playlists',
+        columns: ['parentId'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      final parentId = rows.isEmpty ? null : rows.first['parentId'] as String?;
+      await txn.update(
+        'playlists',
+        {'parentId': parentId},
+        where: 'parentId = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<List<Song>> getSongsInPlaylist(String playlistId) async {
@@ -531,12 +541,15 @@ class DatabaseService {
 
       final position = (maxPosition[0]['maxPos'] as int? ?? 0) + 1;
 
-      await db.insert('playlist_songs', {
-        'playlistId': playlistId,
-        'songId': songId,
-        'position': position,
-        'addedAt': DateTime.now().toIso8601String(),
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await db.insert(
+          'playlist_songs',
+          {
+            'playlistId': playlistId,
+            'songId': songId,
+            'position': position,
+            'addedAt': DateTime.now().toIso8601String(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore);
 
       await db.rawUpdate(
         '''
@@ -845,15 +858,18 @@ class DatabaseService {
     final id = '${songId}_${language}_${type ?? 'default'}';
     final now = DateTime.now().toIso8601String();
 
-    await db.insert('song_translations', {
-      'id': id,
-      'songId': songId,
-      'language': language,
-      'languageName': languageName,
-      'filePath': filePath,
-      'type': type,
-      'createdAt': now,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+        'song_translations',
+        {
+          'id': id,
+          'songId': songId,
+          'language': language,
+          'languageName': languageName,
+          'filePath': filePath,
+          'type': type,
+          'createdAt': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
 
     debugPrint('Added translation: $languageName for song $songId');
   }
@@ -948,9 +964,12 @@ class DatabaseService {
 
   Future<void> clearAllSelectedLanguages() async {
     final db = await database;
-    final count = await db.update('songs', {
-      'selectedLanguage': null,
-    }, where: 'selectedLanguage IS NOT NULL');
+    final count = await db.update(
+        'songs',
+        {
+          'selectedLanguage': null,
+        },
+        where: 'selectedLanguage IS NOT NULL');
     debugPrint('Cleared selected languages for $count songs');
   }
 
@@ -1015,8 +1034,7 @@ class DatabaseService {
       ''',
         [playlistId],
       );
-      final maxPosition =
-          (maxPositionResult.isNotEmpty &&
+      final maxPosition = (maxPositionResult.isNotEmpty &&
               maxPositionResult[0]['maxPos'] != null)
           ? (maxPositionResult[0]['maxPos'] as int? ?? 0) + 1
           : 1;
@@ -1220,15 +1238,18 @@ class DatabaseService {
     final db = await database;
     final id = '${songId}_$language';
 
-    await db.insert('song_translations', {
-      'id': id,
-      'songId': songId,
-      'language': language,
-      'languageName': languageName,
-      'filePath': filePath,
-      'type': type,
-      'createdAt': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+        'song_translations',
+        {
+          'id': id,
+          'songId': songId,
+          'language': language,
+          'languageName': languageName,
+          'filePath': filePath,
+          'type': type,
+          'createdAt': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
 
     await db.update(
       'songs',

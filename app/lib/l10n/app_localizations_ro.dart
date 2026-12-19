@@ -2385,4 +2385,46 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Indisponibil cu modul de studiu activ';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Playlist-uri imbricate: $count';
+  }
+
+  @override
+  String get playGroup => 'Redă tot';
+
+  @override
+  String get openGroupSongs => 'Deschide melodiile playlist-ului';
+
+  @override
+  String get movePlaylistInto => 'Mută în…';
+
+  @override
+  String get movePlaylistToTop => 'Mută la nivelul principal';
+
+  @override
+  String get playlistDragHint => 'Ține apăsat un playlist și plasează-l peste altul pentru a-l imbrica';
+
+  @override
+  String get playlistDropToTopLevel => 'Eliberează aici pentru a muta playlist-ul la nivelul principal';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '„$name” a fost mutat în „$parent”';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '„$name” a fost mutat la nivelul principal';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Un playlist nu poate fi imbricat în el însuși sau într-unul dintre playlist-urile lui';
+
+  @override
+  String get playlistNoMoveTargets => 'Nu există alt playlist în care să fie imbricat';
+
+  @override
+  String get deleteGroupWarning => 'Playlist-urile imbricate rămân și vor fi mutate la nivelul principal.';
 }

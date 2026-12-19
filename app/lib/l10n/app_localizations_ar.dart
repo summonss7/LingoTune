@@ -2385,4 +2385,46 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'غير متاح أثناء نشاط وضع التعلّم';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'قوائم تشغيل متداخلة: $count';
+  }
+
+  @override
+  String get playGroup => 'تشغيل الكل';
+
+  @override
+  String get openGroupSongs => 'فتح أغاني قائمة التشغيل';
+
+  @override
+  String get movePlaylistInto => 'نقل إلى…';
+
+  @override
+  String get movePlaylistToTop => 'نقل إلى المستوى الأعلى';
+
+  @override
+  String get playlistDragHint => 'اضغط مطولًا على قائمة تشغيل وأفلتها فوق أخرى لتضمينها بداخلها';
+
+  @override
+  String get playlistDropToTopLevel => 'أفلت هنا لنقل قائمة التشغيل إلى المستوى الأعلى';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return 'تم نقل \"$name\" إلى \"$parent\"';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return 'تم نقل \"$name\" إلى المستوى الأعلى';
+  }
+
+  @override
+  String get playlistMoveRejected => 'لا يمكن تضمين قائمة التشغيل داخل نفسها أو داخل إحدى قوائمها المتداخلة';
+
+  @override
+  String get playlistNoMoveTargets => 'لا توجد قائمة تشغيل أخرى لتضمينها بداخلها';
+
+  @override
+  String get deleteGroupWarning => 'ستبقى القوائم المتداخلة وسيتم نقلها إلى المستوى الأعلى.';
 }

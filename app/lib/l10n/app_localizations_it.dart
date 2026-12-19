@@ -2385,4 +2385,46 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Non disponibile con la modalità studio attiva';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Playlist annidate: $count';
+  }
+
+  @override
+  String get playGroup => 'Riproduci tutto';
+
+  @override
+  String get openGroupSongs => 'Apri le canzoni della playlist';
+
+  @override
+  String get movePlaylistInto => 'Sposta in…';
+
+  @override
+  String get movePlaylistToTop => 'Sposta al livello principale';
+
+  @override
+  String get playlistDragHint => 'Tieni premuta una playlist e rilasciala sopra una playlist diversa per annidarla';
+
+  @override
+  String get playlistDropToTopLevel => 'Rilascia qui per spostare la playlist al livello principale';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '«$name» spostata in «$parent»';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '«$name» spostata al livello principale';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Una playlist non può essere annidata in se stessa o in una delle sue annidate';
+
+  @override
+  String get playlistNoMoveTargets => 'Non esiste una seconda playlist in cui annidarla';
+
+  @override
+  String get deleteGroupWarning => 'Le playlist annidate saranno conservate e spostate al livello principale.';
 }

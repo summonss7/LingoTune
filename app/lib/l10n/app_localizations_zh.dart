@@ -2385,4 +2385,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => '学习模式激活时不可用';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return '子播放列表：$count';
+  }
+
+  @override
+  String get playGroup => '全部播放';
+
+  @override
+  String get openGroupSongs => '打开播放列表中的歌曲';
+
+  @override
+  String get movePlaylistInto => '移动到…';
+
+  @override
+  String get movePlaylistToTop => '移到顶层';
+
+  @override
+  String get playlistDragHint => '长按播放列表并拖到另一个上，即可嵌套进去';
+
+  @override
+  String get playlistDropToTopLevel => '松开即把播放列表移到顶层';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '“$name”已移动到“$parent”';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '“$name”已移到顶层';
+  }
+
+  @override
+  String get playlistMoveRejected => '播放列表不能嵌套到自身或其子播放列表中';
+
+  @override
+  String get playlistNoMoveTargets => '没有其他可嵌套的播放列表';
+
+  @override
+  String get deleteGroupWarning => '子播放列表会保留，并移到顶层。';
 }

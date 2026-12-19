@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Repetarea fragmentului activată:",
       "abRepeatCleared": "Repetarea fragmentului oprită",
       "abRepeatTooShort": "Fragment prea scurt — înaintează cel puțin 1 s",
-      "abRepeatUnavailableStudy": "Indisponibil cu modul de studiu activ"
+      "abRepeatUnavailableStudy": "Indisponibil cu modul de studiu activ",
+      "nestedPlaylistsCount": "Playlist-uri imbricate: {count}",
+      "playGroup": "Redă tot",
+      "openGroupSongs": "Deschide melodiile playlist-ului",
+      "movePlaylistInto": "Mută în…",
+      "movePlaylistToTop": "Mută la nivelul principal",
+      "playlistDragHint": "Ține apăsat un playlist și plasează-l peste altul pentru a-l imbrica",
+      "playlistDropToTopLevel": "Eliberează aici pentru a muta playlist-ul la nivelul principal",
+      "playlistMovedInto": "„{name}” a fost mutat în „{parent}”",
+      "playlistMovedToTop": "„{name}” a fost mutat la nivelul principal",
+      "playlistMoveRejected": "Un playlist nu poate fi imbricat în el însuși sau într-unul dintre playlist-urile lui",
+      "playlistNoMoveTargets": "Nu există alt playlist în care să fie imbricat",
+      "deleteGroupWarning": "Playlist-urile imbricate rămân și vor fi mutate la nivelul principal."
 }

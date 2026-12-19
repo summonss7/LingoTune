@@ -10,6 +10,10 @@ class Playlist {
   final String? coverArtPath;
   final int coverArtVersion;
 
+  /// Родитель группы (lingotune-028): null — верхний уровень. Вложенный
+  /// плейлист остаётся обычным плейлистом со своими песнями.
+  final String? parentId;
+
   Playlist({
     required this.id,
     required this.name,
@@ -21,9 +25,11 @@ class Playlist {
     this.lyricsFolderPath,
     this.coverArtPath,
     this.coverArtVersion = 0,
+    this.parentId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   factory Playlist.fromJson(Map<String, dynamic> json) {
+    final parentId = json['parentId'] as String?;
     return Playlist(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -37,6 +43,8 @@ class Playlist {
       lyricsFolderPath: json['lyricsFolderPath'] as String?,
       coverArtPath: json['coverArtPath'] as String?,
       coverArtVersion: json['coverArtVersion'] as int? ?? 0,
+      // Пустая строка в битых данных — тоже «без родителя».
+      parentId: (parentId == null || parentId.isEmpty) ? null : parentId,
     );
   }
 
@@ -52,6 +60,7 @@ class Playlist {
       'lyricsFolderPath': lyricsFolderPath,
       'coverArtPath': coverArtPath,
       'coverArtVersion': coverArtVersion,
+      'parentId': parentId,
     };
   }
 
@@ -66,6 +75,8 @@ class Playlist {
     String? lyricsFolderPath,
     String? coverArtPath,
     int? coverArtVersion,
+    String? parentId,
+    bool clearParent = false,
   }) {
     return Playlist(
       id: id ?? this.id,
@@ -78,6 +89,8 @@ class Playlist {
       lyricsFolderPath: lyricsFolderPath ?? this.lyricsFolderPath,
       coverArtPath: coverArtPath ?? this.coverArtPath,
       coverArtVersion: coverArtVersion ?? this.coverArtVersion,
+      // clearParent — вынести на верхний уровень (иначе null означал бы «не менять»).
+      parentId: clearParent ? null : (parentId ?? this.parentId),
     );
   }
 }

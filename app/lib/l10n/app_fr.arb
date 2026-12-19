@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Répétition du passage activée :",
       "abRepeatCleared": "Répétition du passage désactivée",
       "abRepeatTooShort": "Passage trop court — avance d'au moins 1 s",
-      "abRepeatUnavailableStudy": "Indisponible quand le mode étude est actif"
+      "abRepeatUnavailableStudy": "Indisponible quand le mode étude est actif",
+      "nestedPlaylistsCount": "Sous-playlists : {count}",
+      "playGroup": "Tout lire",
+      "openGroupSongs": "Ouvrir les chansons de la playlist",
+      "movePlaylistInto": "Déplacer dans…",
+      "movePlaylistToTop": "Sortir au niveau supérieur",
+      "playlistDragHint": "Maintenez une playlist, déposez-la sur une autre pour créer une sous-playlist",
+      "playlistDropToTopLevel": "Relâchez ici pour sortir la playlist au niveau supérieur",
+      "playlistMovedInto": "« {name} » déplacée dans « {parent} »",
+      "playlistMovedToTop": "« {name} » sortie au niveau supérieur",
+      "playlistMoveRejected": "Une playlist ne peut pas être imbriquée dans elle-même ou dans une de ses sous-playlists",
+      "playlistNoMoveTargets": "Aucune autre playlist dans laquelle la placer",
+      "deleteGroupWarning": "Les sous-playlists seront conservées et remontées au niveau supérieur."
 }

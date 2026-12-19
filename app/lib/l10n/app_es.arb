@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Repetición de fragmento activada:",
       "abRepeatCleared": "Repetición de fragmento desactivada",
       "abRepeatTooShort": "Fragmento demasiado corto — avanza al menos 1 s",
-      "abRepeatUnavailableStudy": "No disponible con el modo de estudio activo"
+      "abRepeatUnavailableStudy": "No disponible con el modo de estudio activo",
+      "nestedPlaylistsCount": "Listas anidadas: {count}",
+      "playGroup": "Reproducir todo",
+      "openGroupSongs": "Abrir canciones de la lista",
+      "movePlaylistInto": "Mover a…",
+      "movePlaylistToTop": "Sacar al nivel superior",
+      "playlistDragHint": "Mantén pulsada una lista y suéltala sobre otra para anidarla",
+      "playlistDropToTopLevel": "Suelta aquí para sacar la lista al nivel superior",
+      "playlistMovedInto": "\"{name}\" movida a \"{parent}\"",
+      "playlistMovedToTop": "\"{name}\" sacada al nivel superior",
+      "playlistMoveRejected": "Una lista no puede anidarse en sí misma ni en una de sus listas anidadas",
+      "playlistNoMoveTargets": "No hay otra lista en la que anidarla",
+      "deleteGroupWarning": "Las listas anidadas se conservarán y pasarán al nivel superior."
 }

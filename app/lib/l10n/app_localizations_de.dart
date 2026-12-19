@@ -2385,4 +2385,46 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Nicht verfügbar, solange der Lernmodus aktiv ist';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Verschachtelte Playlists: $count';
+  }
+
+  @override
+  String get playGroup => 'Alles abspielen';
+
+  @override
+  String get openGroupSongs => 'Songs der Playlist öffnen';
+
+  @override
+  String get movePlaylistInto => 'Verschieben in …';
+
+  @override
+  String get movePlaylistToTop => 'Auf oberste Ebene holen';
+
+  @override
+  String get playlistDragHint => 'Playlist gedrückt halten und auf eine andere ziehen, um sie einzufügen';
+
+  @override
+  String get playlistDropToTopLevel => 'Hier loslassen, um die Playlist auf die oberste Ebene zu holen';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '„$name“ wurde in „$parent“ verschoben';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '„$name“ wurde auf die oberste Ebene geholt';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Eine Playlist kann nicht in sich selbst oder in eine eigene Unter-Playlist verschoben werden';
+
+  @override
+  String get playlistNoMoveTargets => 'Es gibt keine andere Playlist, in die sie verschoben werden könnte';
+
+  @override
+  String get deleteGroupWarning => 'Verschachtelte Playlists bleiben erhalten und werden auf die oberste Ebene geholt.';
 }

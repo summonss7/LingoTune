@@ -2385,4 +2385,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Not available while study mode is active';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Nested playlists: $count';
+  }
+
+  @override
+  String get playGroup => 'Play all';
+
+  @override
+  String get openGroupSongs => 'Open playlist songs';
+
+  @override
+  String get movePlaylistInto => 'Move into…';
+
+  @override
+  String get movePlaylistToTop => 'Move to top level';
+
+  @override
+  String get playlistDragHint => 'Touch and hold a playlist and drop it on another to nest it inside';
+
+  @override
+  String get playlistDropToTopLevel => 'Release here to move the playlist to the top level';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '\"$name\" moved into \"$parent\"';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '\"$name\" moved to the top level';
+  }
+
+  @override
+  String get playlistMoveRejected => 'A playlist can\'t be nested into itself or into its own nested playlist';
+
+  @override
+  String get playlistNoMoveTargets => 'There is no other playlist to nest it into';
+
+  @override
+  String get deleteGroupWarning => 'Nested playlists will stay — they will be moved to the top level.';
 }

@@ -4504,6 +4504,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not available while study mode is active'**
   String get abRepeatUnavailableStudy;
+
+  /// No description provided for @nestedPlaylistsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nested playlists: {count}'**
+  String nestedPlaylistsCount(int count);
+
+  /// No description provided for @playGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Play all'**
+  String get playGroup;
+
+  /// No description provided for @openGroupSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Open playlist songs'**
+  String get openGroupSongs;
+
+  /// No description provided for @movePlaylistInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Move into…'**
+  String get movePlaylistInto;
+
+  /// No description provided for @movePlaylistToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to top level'**
+  String get movePlaylistToTop;
+
+  /// No description provided for @playlistDragHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch and hold a playlist and drop it on another to nest it inside'**
+  String get playlistDragHint;
+
+  /// No description provided for @playlistDropToTopLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release here to move the playlist to the top level'**
+  String get playlistDropToTopLevel;
+
+  /// No description provided for @playlistMovedInto.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" moved into \"{parent}\"'**
+  String playlistMovedInto(Object name, Object parent);
+
+  /// No description provided for @playlistMovedToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" moved to the top level'**
+  String playlistMovedToTop(Object name);
+
+  /// No description provided for @playlistMoveRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'A playlist can\'t be nested into itself or into its own nested playlist'**
+  String get playlistMoveRejected;
+
+  /// No description provided for @playlistNoMoveTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no other playlist to nest it into'**
+  String get playlistNoMoveTargets;
+
+  /// No description provided for @deleteGroupWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Nested playlists will stay — they will be moved to the top level.'**
+  String get deleteGroupWarning;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

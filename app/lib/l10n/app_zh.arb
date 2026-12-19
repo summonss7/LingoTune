@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "片段重复已开启：",
       "abRepeatCleared": "片段重复已关闭",
       "abRepeatTooShort": "片段太短 — 请至少前进 1 秒",
-      "abRepeatUnavailableStudy": "学习模式激活时不可用"
+      "abRepeatUnavailableStudy": "学习模式激活时不可用",
+      "nestedPlaylistsCount": "子播放列表：{count}",
+      "playGroup": "全部播放",
+      "openGroupSongs": "打开播放列表中的歌曲",
+      "movePlaylistInto": "移动到…",
+      "movePlaylistToTop": "移到顶层",
+      "playlistDragHint": "长按播放列表并拖到另一个上，即可嵌套进去",
+      "playlistDropToTopLevel": "松开即把播放列表移到顶层",
+      "playlistMovedInto": "“{name}”已移动到“{parent}”",
+      "playlistMovedToTop": "“{name}”已移到顶层",
+      "playlistMoveRejected": "播放列表不能嵌套到自身或其子播放列表中",
+      "playlistNoMoveTargets": "没有其他可嵌套的播放列表",
+      "deleteGroupWarning": "子播放列表会保留，并移到顶层。"
 }

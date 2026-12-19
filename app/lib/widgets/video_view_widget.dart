@@ -4,6 +4,8 @@ import 'package:video_player/video_player.dart';
 import '../services/video_shadow_service.dart';
 import 'package:lingotune/l10n/app_localizations.dart';
 
+import 'swipe_track_widget.dart';
+
 /// Инлайн-виджет режима «просмотр видео» (lingotune-025): видео тем же
 /// кадром, что и звук главного плеера, в центре текстовой области.
 ///
@@ -175,11 +177,22 @@ class VideoFullscreenPage extends StatefulWidget {
     required this.videoShadow,
     required this.videoPath,
     required this.onTogglePlayback,
+    this.onSwipeNext,
+    this.onSwipePrevious,
+    this.canSwipeNext,
+    this.canSwipePrevious,
   });
 
   final VideoShadowService videoShadow;
   final String videoPath;
   final VoidCallback onTogglePlayback;
+
+  /// Свайп влево/вправо — следующий/предыдущий трек (lingotune-028).
+  /// Без обоих обработчиков слой жеста не монтируется.
+  final VoidCallback? onSwipeNext;
+  final VoidCallback? onSwipePrevious;
+  final bool Function()? canSwipeNext;
+  final bool Function()? canSwipePrevious;
 
   @override
   State<VideoFullscreenPage> createState() => _VideoFullscreenPageState();
@@ -196,78 +209,95 @@ class _VideoFullscreenPageState extends State<VideoFullscreenPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: ValueListenableBuilder<VideoShadowStatus>(
-        valueListenable: widget.videoShadow.status,
-        builder: (context, status, _) {
-          final controller = widget.videoShadow.controller;
-          switch (status) {
-            case VideoShadowStatus.ready:
-              if (controller == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return AnimatedBuilder(
-                animation: controller,
-                builder: (context, _) {
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(
-                        child: AspectRatio(
-                          aspectRatio: controller.value.aspectRatio == 0
-                              ? 16 / 9
-                              : controller.value.aspectRatio,
-                          child: VideoPlayer(controller),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: widget.onTogglePlayback,
-                        ),
-                      ),
-                      if (!controller.value.isPlaying)
-                        Center(
-                          child: Icon(Icons.play_arrow,
-                              size: 96,
-                              color: Colors.white.withValues(alpha: 0.6)),
-                        ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: _CloseButton(
-                            onTap: () => Navigator.of(context).pop(),
-                            tooltip: AppLocalizations.of(context)!.close),
-                      ),
-                    ],
-                  );
-                },
-              );
-            case VideoShadowStatus.error:
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+    if (widget.onSwipeNext == null && widget.onSwipePrevious == null) {
+      return Scaffold(backgroundColor: Colors.black, body: _buildBody());
+    }
+  return Scaffold(
+    backgroundColor: Colors.black,
+    // Свайп влево/вправо — следующий/предыдущий трек (lingotune-028). Слой
+    // вокруг всего тела: работает и пока кадр грузится, и при ошибке видео.
+    body: SwipeTrackLayer(
+      onSwipeNext: widget.onSwipeNext!,
+      onSwipePrevious: widget.onSwipePrevious!,
+      canSwipeNext: () => widget.canSwipeNext?.call() ?? true,
+      canSwipePrevious: () => widget.canSwipePrevious?.call() ?? true,
+      child: _buildBody(),
+    ),
+  );
+  }
+
+  /// Кадр видео во всех состояниях теневого плеера (готов, грузится,
+  /// ошибка) — общее тело полноэкранной страницы со свайпом и без.
+  Widget _buildBody() {
+    return ValueListenableBuilder<VideoShadowStatus>(
+    valueListenable: widget.videoShadow.status,
+      builder: (context, status, _) {
+        final controller = widget.videoShadow.controller;
+        switch (status) {
+          case VideoShadowStatus.ready:
+            if (controller == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) {
+                return Stack(
+                  fit: StackFit.expand,
                   children: [
-                    const Icon(Icons.videocam_off,
-                        size: 64, color: Colors.white38),
-                    const SizedBox(height: 8),
-                    Text(
-                      AppLocalizations.of(context)!.videoUnavailable,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyLarge
-                          ?.copyWith(color: Colors.white54),
+                    Center(
+                      child: AspectRatio(
+                        aspectRatio: controller.value.aspectRatio == 0
+                            ? 16 / 9
+                            : controller.value.aspectRatio,
+                        child: VideoPlayer(controller),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onTogglePlayback,
+                      ),
+                    ),
+                    if (!controller.value.isPlaying)
+                      Center(
+                        child: Icon(Icons.play_arrow,
+                            size: 96,
+                            color: Colors.white.withValues(alpha: 0.6)),
+                      ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: _CloseButton(
+                          onTap: () => Navigator.of(context).pop(),
+                          tooltip: AppLocalizations.of(context)!.close),
                     ),
                   ],
-                ),
-              );
-            case VideoShadowStatus.idle:
-            case VideoShadowStatus.loading:
-              return const Center(child: CircularProgressIndicator());
-          }
-        },
-      ),
+                );
+              },
+            );
+          case VideoShadowStatus.error:
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.videocam_off,
+                      size: 64, color: Colors.white38),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppLocalizations.of(context)!.videoUnavailable,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyLarge
+                        ?.copyWith(color: Colors.white54),
+                  ),
+                ],
+              ),
+            );
+          case VideoShadowStatus.idle:
+          case VideoShadowStatus.loading:
+            return const Center(child: CircularProgressIndicator());
+        }
+      },
     );
   }
 }

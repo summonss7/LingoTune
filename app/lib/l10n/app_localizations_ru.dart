@@ -2385,4 +2385,46 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'Недоступно при активном режиме изучения';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Вложенных плейлистов: $count';
+  }
+
+  @override
+  String get playGroup => 'Воспроизвести всё';
+
+  @override
+  String get openGroupSongs => 'Открыть песни плейлиста';
+
+  @override
+  String get movePlaylistInto => 'Переместить в…';
+
+  @override
+  String get movePlaylistToTop => 'Вынести на верхний уровень';
+
+  @override
+  String get playlistDragHint => 'Удерживайте плейлист и перетащите на другой — он вложится внутрь';
+
+  @override
+  String get playlistDropToTopLevel => 'Отпустите здесь — плейлист выйдет на верхний уровень';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '«$name» перемещён в «$parent»';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '«$name» вынесен на верхний уровень';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Плейлист нельзя вложить в самого себя или в свой вложенный';
+
+  @override
+  String get playlistNoMoveTargets => 'Нет другого плейлиста, куда можно вложить';
+
+  @override
+  String get deleteGroupWarning => 'Вложенные плейлисты останутся — они будут вынесены на верхний уровень.';
 }

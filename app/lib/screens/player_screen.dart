@@ -36,6 +36,7 @@ import '../services/video_shadow_service.dart';
 import '../services/tts/tts_engine.dart' show TtsSource;
 import '../widgets/lyric_line_widget.dart';
 import '../widgets/audio_equalizer_widget.dart';
+import '../widgets/swipe_track_widget.dart';
 import '../widgets/video_view_widget.dart';
 import '../widgets/ab_repeat_slider_track.dart';
 import '../widgets/player_controls_metrics.dart';
@@ -1594,6 +1595,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  /// Свайп-переключение (lingotune-028) доступно, только когда активны кнопки
+  /// «⏮ / ⏭» и другая песня не грузится — иначе жест пропадал бы без ответа.
+  bool _canSwipeNextNow() => !_isSongLoading && _canPlayNext();
+  bool _canSwipePreviousNow() => !_isSongLoading && _canPlayPrevious();
+
   Future<void> _loadAllTranslations(String songId, String songName) async {
     await _playerTranslationHelper.loadAllTranslations(
       context,
@@ -2289,6 +2295,11 @@ class _PlayerScreenState extends State<PlayerScreen>
           videoShadow: _ensureVideoShadow(),
           videoPath: _currentSong.audioPath,
           onTogglePlayback: _togglePlaybackFromVideo,
+          // Свайп влево/вправо на полном экране — тот же переключатель.
+          onSwipeNext: _playNextSong,
+          onSwipePrevious: _playPreviousSong,
+          canSwipeNext: _canSwipeNextNow,
+          canSwipePrevious: _canSwipePreviousNow,
         ),
       ),
     );
@@ -4431,131 +4442,140 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: Row(
               children: [
                 Expanded(
-                  child: AnimatedBuilder(
-                    animation: widget.lyricsService,
-                    builder: (context, child) {
-                      final lines = widget.lyricsService.lyricLines;
-                      if (_lineKeys.length < lines.length) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted &&
-                              _lineKeys.length <
-                                  widget.lyricsService.lyricLines.length) {
-                            setState(() {
-                              while (_lineKeys.length <
-                                  widget.lyricsService.lyricLines.length) {
-                                _lineKeys.add(GlobalKey());
-                              }
-                            });
-                          }
-                        });
-                      }
-
-                      // Режим «просмотр видео» (lingotune-025): кадр
-                      // видео-урока в центре текстовой области; звуком и
-                      // позицией управляет главный плеер (VideoShadowService
-                      // лишь догоняет картинку). В edit mode принудительно
-                      // текст, как и эквалайзер.
-                      if (!_isEditMode &&
-                          _effectiveViewMode == PlayerViewMode.video) {
-                        return VideoViewWidget(
-                          videoShadow: _ensureVideoShadow(),
-                          videoPath: _currentSong.audioPath,
-                          onOpenFullscreen: _openVideoFullscreen,
-                          onTogglePlayback: _togglePlaybackFromVideo,
-                        );
-                      }
-                      // Нет текста у песни — вместо голого экрана живой
-                      // эквалайзер (реальный спектр музыки + фолбэк).
-                      // Или текст есть, но пользователь переключился на
-                      // эквалайзер кнопкой в шапке («надоело читать») —
-                      // кроме режима редактирования меток.
-                      if (lines.isEmpty ||
-                          (_effectiveViewMode == PlayerViewMode.equalizer &&
-                              !_isEditMode)) {
-                        return AudioEqualizerWidget(
-                          player: widget.audioService.player,
-                          hint: lines.isEmpty
-                              ? AppLocalizations.of(context)!.noLyricsHint
-                              : null,
-                        );
-                      }
-
-                      return ListView.builder(
-                        controller: _scrollController,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isLandscape ? 4.0 : 8.0,
-                        ).copyWith(bottom: 180.0),
-                        itemCount: lines.length,
-                        itemBuilder: (context, index) {
-                          final line = lines[index];
-                          final isCurrent =
-                              index == widget.lyricsService.currentIndex;
-                          final isNext = _highlightNextLine &&
-                              index == widget.lyricsService.currentIndex + 1;
-
-                          return Padding(
-                            key: _lineKeys[index],
-                            padding: EdgeInsets.only(
-                              right: isLandscape ? 0.0 : 8.0,
-                              left: isLandscape ? 4.0 : 8.0,
-                              top: isLandscape ? 2.0 : 4.0,
-                              bottom: isLandscape ? 2.0 : 4.0,
-                            ),
-                            child: LyricLineWidget(
-                              line: line,
-                              isCurrent: isCurrent,
-                              isNext: isNext,
-                              isEditMode: _isEditMode,
-                              onTap: () async {
-                                if (_isEditMode) {
-                                  // Живая позиция just_audio (updatePosition +
-                                  // wall-clock), а не кэш positionStream:
-                                  // во время редактирования тапы и пересборка
-                                  // списка задерживают доставку событий, кэш
-                                  // устаревает и метки пишутся раньше. Плюс
-                                  // прогоняем через тот же корректор, что и
-                                  // подсветка — метка и переключение строки
-                                  // живут в одном домене времени.
-                                  final player = widget.audioService.player;
-                                  final livePos = player.position;
-                                  final markPos = (_settingsProvider
-                                              ?.timingCorrection ??
-                                          true)
-                                      ? _positionCorrector.correct(
-                                          livePos,
-                                          playing: player.playing,
-                                          isReady: player.processingState ==
-                                              ProcessingState.ready,
-                                          speed:
-                                              widget.audioService.playbackSpeed,
-                                        )
-                                      : livePos;
-                                  final currentTime =
-                                      markPos.inMilliseconds.toDouble() / 1000;
-                                  widget.lyricsService
-                                      .updateLineTimestamp(index, currentTime);
-                                  widget.translationService
-                                      .updateLineTimestamps(
-                                          widget.lyricsService.lyricLines);
-                                  setState(() {});
-                                } else {
-                                  _lastScrolledIndex = -1;
-                                  if (_studyModeService.isActive) {
-                                    await _studyModeService.stop();
-                                  }
-                                  await widget.audioService.seek(Duration(
-                                      milliseconds:
-                                          (line.startTime * 1000).toInt()));
-                                  // Resume study mode from the tapped line if
-                                  // it was persisted as enabled.
-                                  await _restartStudyIfNeeded();
+                  // Свайп влево/вправо по контентной области — следующий/
+                  // предыдущий трек (lingotune-028): те же обработчики, что у
+                  // кнопок «⏮ / ⏭», во всех видах — видео, текст, эквалайзер.
+                  child: SwipeTrackLayer(
+                    canSwipeNext: _canSwipeNextNow,
+                    canSwipePrevious: _canSwipePreviousNow,
+                    onSwipeNext: _playNextSong,
+                    onSwipePrevious: _playPreviousSong,
+                      child: AnimatedBuilder(
+                      animation: widget.lyricsService,
+                      builder: (context, child) {
+                        final lines = widget.lyricsService.lyricLines;
+                        if (_lineKeys.length < lines.length) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted &&
+                                _lineKeys.length <
+                                    widget.lyricsService.lyricLines.length) {
+                              setState(() {
+                                while (_lineKeys.length <
+                                    widget.lyricsService.lyricLines.length) {
+                                  _lineKeys.add(GlobalKey());
                                 }
-                              },
-                            ),
+                              });
+                            }
+                          });
+                        }
+  
+                        // Режим «просмотр видео» (lingotune-025): кадр
+                        // видео-урока в центре текстовой области; звуком и
+                        // позицией управляет главный плеер (VideoShadowService
+                        // лишь догоняет картинку). В edit mode принудительно
+                        // текст, как и эквалайзер.
+                        if (!_isEditMode &&
+                            _effectiveViewMode == PlayerViewMode.video) {
+                          return VideoViewWidget(
+                            videoShadow: _ensureVideoShadow(),
+                            videoPath: _currentSong.audioPath,
+                            onOpenFullscreen: _openVideoFullscreen,
+                            onTogglePlayback: _togglePlaybackFromVideo,
                           );
-                        },
-                      );
-                    },
+                        }
+                        // Нет текста у песни — вместо голого экрана живой
+                        // эквалайзер (реальный спектр музыки + фолбэк).
+                        // Или текст есть, но пользователь переключился на
+                        // эквалайзер кнопкой в шапке («надоело читать») —
+                        // кроме режима редактирования меток.
+                        if (lines.isEmpty ||
+                            (_effectiveViewMode == PlayerViewMode.equalizer &&
+                                !_isEditMode)) {
+                          return AudioEqualizerWidget(
+                            player: widget.audioService.player,
+                            hint: lines.isEmpty
+                                ? AppLocalizations.of(context)!.noLyricsHint
+                                : null,
+                          );
+                        }
+  
+                        return ListView.builder(
+                          controller: _scrollController,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isLandscape ? 4.0 : 8.0,
+                          ).copyWith(bottom: 180.0),
+                          itemCount: lines.length,
+                          itemBuilder: (context, index) {
+                            final line = lines[index];
+                            final isCurrent =
+                                index == widget.lyricsService.currentIndex;
+                            final isNext = _highlightNextLine &&
+                                index == widget.lyricsService.currentIndex + 1;
+  
+                            return Padding(
+                              key: _lineKeys[index],
+                              padding: EdgeInsets.only(
+                                right: isLandscape ? 0.0 : 8.0,
+                                left: isLandscape ? 4.0 : 8.0,
+                                top: isLandscape ? 2.0 : 4.0,
+                                bottom: isLandscape ? 2.0 : 4.0,
+                              ),
+                              child: LyricLineWidget(
+                                line: line,
+                                isCurrent: isCurrent,
+                                isNext: isNext,
+                                isEditMode: _isEditMode,
+                                onTap: () async {
+                                  if (_isEditMode) {
+                                    // Живая позиция just_audio (updatePosition +
+                                    // wall-clock), а не кэш positionStream:
+                                    // во время редактирования тапы и пересборка
+                                    // списка задерживают доставку событий, кэш
+                                    // устаревает и метки пишутся раньше. Плюс
+                                    // прогоняем через тот же корректор, что и
+                                    // подсветка — метка и переключение строки
+                                    // живут в одном домене времени.
+                                    final player = widget.audioService.player;
+                                    final livePos = player.position;
+                                    final markPos = (_settingsProvider
+                                                ?.timingCorrection ??
+                                            true)
+                                        ? _positionCorrector.correct(
+                                            livePos,
+                                            playing: player.playing,
+                                            isReady: player.processingState ==
+                                                ProcessingState.ready,
+                                            speed:
+                                                widget.audioService.playbackSpeed,
+                                          )
+                                        : livePos;
+                                    final currentTime =
+                                        markPos.inMilliseconds.toDouble() / 1000;
+                                    widget.lyricsService
+                                        .updateLineTimestamp(index, currentTime);
+                                    widget.translationService
+                                        .updateLineTimestamps(
+                                            widget.lyricsService.lyricLines);
+                                    setState(() {});
+                                  } else {
+                                    _lastScrolledIndex = -1;
+                                    if (_studyModeService.isActive) {
+                                      await _studyModeService.stop();
+                                    }
+                                    await widget.audioService.seek(Duration(
+                                        milliseconds:
+                                            (line.startTime * 1000).toInt()));
+                                    // Resume study mode from the tapped line if
+                                    // it was persisted as enabled.
+                                    await _restartStudyIfNeeded();
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
                 if (_autoScroll &&

@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Repetição do trecho ativada:",
       "abRepeatCleared": "Repetição do trecho desativada",
       "abRepeatTooShort": "Trecho curto demais — avance pelo menos 1 s",
-      "abRepeatUnavailableStudy": "Indisponível com o modo de estudo ativo"
+      "abRepeatUnavailableStudy": "Indisponível com o modo de estudo ativo",
+      "nestedPlaylistsCount": "Playlists dentro: {count}",
+      "playGroup": "Reproduzir tudo",
+      "openGroupSongs": "Abrir músicas da playlist",
+      "movePlaylistInto": "Mover para…",
+      "movePlaylistToTop": "Mover para o nível principal",
+      "playlistDragHint": "Toque e segure uma playlist e solte sobre outra para aninhar",
+      "playlistDropToTopLevel": "Solte aqui para mover a playlist para o nível principal",
+      "playlistMovedInto": "\"{name}\" movida para \"{parent}\"",
+      "playlistMovedToTop": "\"{name}\" movida para o nível principal",
+      "playlistMoveRejected": "Uma playlist não pode ser aninhada nela mesma nem em uma de suas playlists",
+      "playlistNoMoveTargets": "Não há outra playlist onde aninhá-la",
+      "deleteGroupWarning": "As playlists aninhadas serão mantidas e movidas para o nível principal."
 }

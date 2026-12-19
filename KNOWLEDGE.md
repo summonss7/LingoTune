@@ -219,6 +219,46 @@ void main() {
   Любой код, пере-вставляющий связи (`refreshPlaylistFolder` после
   `clearPlaylistSongs`) или сливающий дубли (`deduplicateSongs`), обязан
   переносить addedAt — иначе дата добавления теряется.
+- **Nested playlists** (lingotune-028, DB v13): `playlists.parentId` — родитель
+  группы, NULL — верхний уровень. Группой может стать любой пользовательский
+  плейлист (свои песни остаются), системные всегда наверху и родителями не
+  бывают. Строка БД = JSON модели: чтение — только через `Playlist.fromJson`
+  (маппинг полей в одном месте). Удаление группы НЕ удаляет детей —
+  `deletePlaylist` одной транзакцией перепривязывает их к родителю удалённого.
+  Дерево — чистые функции `utils/playlist_tree.dart`: `buildPlaylistTree`
+  (осиротевшие и циклы не теряют плейлисты), `flattenPlaylistTree` (свёрнутые
+  ветки), `sortPlaylistTree` (сортировка внутри уровня с тай-брейком),
+  `canMovePlaylistInto` (нельзя в себя/своего потомка/системный). Перенос —
+  `PlaylistService.movePlaylist` (тот же запрет циклов), «включить раздел» —
+  `getSongsInGroup` (свои песни, затем каждого вложенного, без повторов).
+  Диалоги «добавить в плейлист» (song_library_screen) показывают вложенные с
+  отступом глубины.
+
+---
+
+## Gestures: swipe track & drag-into (lingotune-028)
+
+- `widgets/swipe_track_widget.dart` — `SwipeTrackLayer` оборачивает контентную
+  область плеера и `VideoFullscreenPage`: горизонтальный свайп = кнопки
+  «⏮ / ⏭» (влево — следующий, вправо — предыдущий; порог 80 лог. px или
+  короткий резкий взмах). Решение — чистая функция `resolveSwipeTrack`.
+  Горизонтальный распознаватель предка выигрывает арену у вертикального скролла
+  ListView (принимает жест только после slop), тапы по строкам проходят как
+  раньше. `canSwipeNext/Previous` — геттеры: вызываются в момент жеста и
+  блокируются, пока грузится другая песня.
+- `widgets/drag_into_target.dart` — `DragIntoTarget<T>` (LongPressDraggable +
+  DragTarget): строка и источник, и цель переноса. `onAccept(candidate)`
+  вызывается на строке-цели с ПЕРЕНЕСЁННЫМ объектом (`DragTargetDetails.data` —
+  данные Draggable, а не цели). `feedbackOffset` нулевой — Draggable ищет цель
+  в точке «палец + feedbackOffset»; визитка поднята над пальцем через
+  `dragAnchorStrategy`.
+- `widgets/drag_auto_scroll.dart` — `DragAutoScroll`: палец у кромки списка
+  прокручивает его (LongPressDraggable сам не прокручивает — это умеет только
+  ReorderableListView). Питается `PointerMoveEvent` из `Listener` вокруг
+  списка. Когда список уехал под неподвижным пальцем, Draggable не пересматривает
+  цель — после кадра посылается синтетический `PointerMoveEvent` по hit-test
+  пути (`redispatchPointerMove`). На время переноса кэш списка раздвигается
+  (`scrollCacheExtent`), иначе источник жеста уедет за кэш и drag оборвётся.
 
 ---
 

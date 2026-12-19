@@ -763,5 +763,17 @@
       "abRepeatActiveOn": "Ripetizione del pezzo attivata:",
       "abRepeatCleared": "Ripetizione del pezzo disattivata",
       "abRepeatTooShort": "Pezzo troppo corto — avanza di almeno 1 s",
-      "abRepeatUnavailableStudy": "Non disponibile con la modalità studio attiva"
+      "abRepeatUnavailableStudy": "Non disponibile con la modalità studio attiva",
+      "nestedPlaylistsCount": "Playlist annidate: {count}",
+      "playGroup": "Riproduci tutto",
+      "openGroupSongs": "Apri le canzoni della playlist",
+      "movePlaylistInto": "Sposta in…",
+      "movePlaylistToTop": "Sposta al livello principale",
+      "playlistDragHint": "Tieni premuta una playlist e rilasciala sopra una playlist diversa per annidarla",
+      "playlistDropToTopLevel": "Rilascia qui per spostare la playlist al livello principale",
+      "playlistMovedInto": "«{name}» spostata in «{parent}»",
+      "playlistMovedToTop": "«{name}» spostata al livello principale",
+      "playlistMoveRejected": "Una playlist non può essere annidata in se stessa o in una delle sue annidate",
+      "playlistNoMoveTargets": "Non esiste una seconda playlist in cui annidarla",
+      "deleteGroupWarning": "Le playlist annidate saranno conservate e spostate al livello principale."
 }

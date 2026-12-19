@@ -12,6 +12,7 @@ import 'folder_config_service.dart';
 import 'export_import_service.dart';
 import '../utils/media_extensions.dart';
 import 'package:uuid/uuid.dart';
+import '../utils/playlist_tree.dart';
 
 class FolderRefreshProgress {
   final int totalFiles;
@@ -111,6 +112,45 @@ class PlaylistService {
     }
   }
 
+  /// Вкладывает плейлист в другой ([parentId]) или выносит на верхний уровень
+  /// (lingotune-028, parentId == null). Отказ (false): плейлист либо новый
+  /// родитель не найдены или системные, либо получится цикл — вложить
+  /// плейлист в самого себя или в свой вложенный нельзя.
+  Future<bool> movePlaylist(String id, {String? parentId}) async {
+    final all = await _databaseService.getAllPlaylists();
+    if (!canMovePlaylistInto(all, id, parentId: parentId)) {
+      debugPrint('⚠ movePlaylist: $id → ${parentId ?? 'top'} rejected');
+      return false;
+    }
+    final playlist = all.firstWhere((p) => p.id == id);
+    await _databaseService.updatePlaylist(
+      playlist.copyWith(parentId: parentId, clearParent: parentId == null),
+    );
+    debugPrint('✓ Playlist moved: ${playlist.name} → ${parentId ?? 'top'}');
+    return true;
+  }
+
+  /// Все песни раздела в порядке дерева (lingotune-028): сначала свои песни
+  /// плейлиста, затем — каждого вложенного (вглубь). Песня, лежащая в
+  /// нескольких вложенных, попадает в очередь один раз.
+  Future<List<Song>> getSongsInGroup(Playlist group) async {
+    final node = findPlaylistNode(
+      buildPlaylistTree(await getAllPlaylists()),
+      group.id,
+    );
+    if (node == null) return <Song>[];
+    final songs = <Song>[];
+    final seen = <String>{};
+    for (final current in node.walk()) {
+      for (final song in await _databaseService.getSongsInPlaylist(
+        current.playlist.id,
+      )) {
+        if (seen.add(song.id)) songs.add(song);
+      }
+    }
+    return songs;
+  }
+
   Future<List<Song>> getSongsInPlaylist(String playlistId) async {
     return await _databaseService.getSongsInPlaylist(playlistId);
   }
@@ -142,9 +182,8 @@ class PlaylistService {
 
   Future<void> createLanguagePlaylist(String language) async {
     final allSongs = await _databaseService.getAllSongs();
-    final filteredSongs = allSongs
-        .where((s) => s.language == language)
-        .toList();
+    final filteredSongs =
+        allSongs.where((s) => s.language == language).toList();
 
     final playlistId = 'lang_${language.toLowerCase()}';
     final existingPlaylist = await getPlaylist(playlistId);
@@ -328,9 +367,8 @@ class PlaylistService {
 
       final files = await musicDir.list().toList();
       // Видео тоже идут в треки: плеер играет их аудиодорожку (lingotune-023)
-      final audioFiles = files
-          .where((f) => f is File && isPlayableMediaFile(f.path))
-          .toList();
+      final audioFiles =
+          files.where((f) => f is File && isPlayableMediaFile(f.path)).toList();
 
       onProgress(
         FolderRefreshProgress(
@@ -563,8 +601,7 @@ class PlaylistService {
             coverArtVersion: existingSong.coverArtVersion,
             originalLanguage: existingSong.originalLanguage,
             language: existingSong.language,
-            hasLyrics:
-                hasLyrics ||
+            hasLyrics: hasLyrics ||
                 (existingSong.hasLyrics &&
                     !currentLrcIsMissing &&
                     !currentTransIsMissing),
@@ -588,8 +625,8 @@ class PlaylistService {
             needsUpdate = true;
           }
 
-          final existingTranslations = await _databaseService
-              .getTranslationFiles(existingSong.id);
+          final existingTranslations =
+              await _databaseService.getTranslationFiles(existingSong.id);
           final existingTranslationsSet = existingTranslations
               .map((t) => '${t['language']}_${t['type'] ?? 'default'}')
               .toSet();
@@ -657,9 +694,8 @@ class PlaylistService {
           }
         }
 
-        final progress = audioFiles.length > 0
-            ? (i + 1) / audioFiles.length
-            : 1.0;
+        final progress =
+            audioFiles.length > 0 ? (i + 1) / audioFiles.length : 1.0;
         onProgress(
           FolderRefreshProgress(
             totalFiles: audioFiles.length,
@@ -679,20 +715,23 @@ class PlaylistService {
       // clearPlaylistSongs стирает все связи — запоминаем прежние даты и
       // переносим их при пере-вставке, чтобы сортировка «Новые» не
       // сбрасывалась при каждом обновлении папки; новым песням — сейчас.
-      final previousAddedDates = await _databaseService
-          .getPlaylistSongAddedDates(playlist.id);
+      final previousAddedDates =
+          await _databaseService.getPlaylistSongAddedDates(playlist.id);
 
       await _databaseService.clearPlaylistSongs(playlist.id);
 
       final addedNowIso = DateTime.now().toIso8601String();
       final batch = (await _databaseService.database).batch();
       for (int i = 0; i < songsToAdd.length; i++) {
-        batch.insert('playlist_songs', {
-          'playlistId': playlist.id,
-          'songId': songsToAdd[i],
-          'position': i,
-          'addedAt': previousAddedDates[songsToAdd[i]] ?? addedNowIso,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        batch.insert(
+            'playlist_songs',
+            {
+              'playlistId': playlist.id,
+              'songId': songsToAdd[i],
+              'position': i,
+              'addedAt': previousAddedDates[songsToAdd[i]] ?? addedNowIso,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
 

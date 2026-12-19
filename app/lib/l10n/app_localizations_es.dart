@@ -2385,4 +2385,46 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get abRepeatUnavailableStudy => 'No disponible con el modo de estudio activo';
+
+  @override
+  String nestedPlaylistsCount(int count) {
+    return 'Listas anidadas: $count';
+  }
+
+  @override
+  String get playGroup => 'Reproducir todo';
+
+  @override
+  String get openGroupSongs => 'Abrir canciones de la lista';
+
+  @override
+  String get movePlaylistInto => 'Mover a…';
+
+  @override
+  String get movePlaylistToTop => 'Sacar al nivel superior';
+
+  @override
+  String get playlistDragHint => 'Mantén pulsada una lista y suéltala sobre otra para anidarla';
+
+  @override
+  String get playlistDropToTopLevel => 'Suelta aquí para sacar la lista al nivel superior';
+
+  @override
+  String playlistMovedInto(Object name, Object parent) {
+    return '\"$name\" movida a \"$parent\"';
+  }
+
+  @override
+  String playlistMovedToTop(Object name) {
+    return '\"$name\" sacada al nivel superior';
+  }
+
+  @override
+  String get playlistMoveRejected => 'Una lista no puede anidarse en sí misma ni en una de sus listas anidadas';
+
+  @override
+  String get playlistNoMoveTargets => 'No hay otra lista en la que anidarla';
+
+  @override
+  String get deleteGroupWarning => 'Las listas anidadas se conservarán y pasarán al nivel superior.';
 }

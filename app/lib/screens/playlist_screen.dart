@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -19,6 +20,11 @@ import '../services/translation_service.dart';
 import '../services/cover_art_service.dart';
 import 'package:lingotune/l10n/app_localizations.dart';
 import 'package:lingotune/utils/media_extensions.dart';
+import 'package:lingotune/utils/playlist_tree.dart';
+import 'package:lingotune/widgets/drag_auto_scroll.dart';
+import 'package:lingotune/widgets/drag_into_target.dart';
+import 'helpers/song_translation_loader.dart';
+import 'player_screen.dart';
 import 'playlist_songs_screen.dart';
 import 'package:image/image.dart' as img;
 
@@ -45,6 +51,24 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   bool _isLoading = true;
   String _sortBy = 'default';
 
+  /// Строки дерева плейлистов (lingotune-028) в порядке показа.
+  List<PlaylistTreeRow> _rows = const <PlaylistTreeRow>[];
+
+  /// Развёрнутые группы: по умолчанию всё свёрнуто.
+  final Set<String> _expandedIds = <String>{};
+
+  /// Счётчики песен строк — чтобы при перестройке списка не мигали нулём.
+  final Map<String, int> _songCounts = <String, int>{};
+
+  /// Плейлист, который сейчас тянут, и автопрокрутка списка у кромок.
+  Playlist? _dragged;
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _listKey = GlobalKey();
+  late final DragAutoScroll _autoScroll =
+      DragAutoScroll(controller: _scrollController);
+
+  final SongTranslationLoader _songTranslationLoader = SongTranslationLoader();
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +84,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     try {
       final playlists = await _playlistService.getAllPlaylists();
 
+      // Счётчики песен перечитываем вместе со списком.
+      _songCounts.clear();
       setState(() {
         _playlists = playlists;
         _isLoading = false;
@@ -89,67 +115,62 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     });
   }
 
+  /// Системные плейлисты всегда на верхнем уровне; обычные образуют дерево
+  /// (lingotune-028). Сортировка действует внутри каждого уровня, при
+  /// «по умолчанию» — порядок создания.
   void _applySorting() {
-    // Разделяем системные и обычные плейлисты
-    final systemPlaylists = _playlists.where((p) => p.isSystem).toList();
-    final regularPlaylists = _playlists.where((p) => !p.isSystem).toList();
-
-    // Сортируем только обычные плейлисты
-    List<Playlist> sortedRegular;
-    switch (_sortBy) {
-      case 'name_asc':
-        sortedRegular = List.from(regularPlaylists)
-          ..sort(
-              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-        break;
-      case 'name_desc':
-        sortedRegular = List.from(regularPlaylists)
-          ..sort(
-              (a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
-        break;
-      case 'date_desc':
-        sortedRegular = List.from(regularPlaylists)
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        break;
-      case 'song_count_desc':
-        sortedRegular = List.from(regularPlaylists)
-          ..sort((a, b) => b.songCount.compareTo(a.songCount));
-        break;
-      case 'default':
-      default:
-        sortedRegular = regularPlaylists;
-        break;
+    final system = <PlaylistNode>[
+      for (final p in _playlists)
+        if (p.isSystem) PlaylistNode(p),
+    ]..sort(_compareSystem);
+    final regular = buildPlaylistTree(<Playlist>[
+      for (final p in _playlists)
+        if (!p.isSystem) p,
+    ]);
+    final compare = _siblingCompare();
+    if (compare != null) {
+      sortPlaylistTree(regular, compare);
     }
 
-    // Сортируем системные плейлисты (Favorites всегда первый)
-    systemPlaylists.sort((a, b) {
-      if (a.name.toLowerCase().contains('favorite') ||
-          a.name.toLowerCase().contains('избран') ||
-          a.name.toLowerCase().contains('избр') ||
-          a.name.toLowerCase().contains('favor')) {
-        return -1;
-      }
-      if (b.name.toLowerCase().contains('favorite') ||
-          b.name.toLowerCase().contains('избран') ||
-          b.name.toLowerCase().contains('избр') ||
-          b.name.toLowerCase().contains('favor')) {
-        return 1;
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
+    // Объединяем в зависимости от направления сортировки: от Я к А —
+    // обычные выше системных, иначе системные первыми.
+    final roots =
+        _sortBy == 'name_desc' ? [...regular, ...system] : [...system, ...regular];
+    _rows = flattenPlaylistTree(roots, expandedIds: _expandedIds);
+  }
 
-    // Объединяем в зависимости от направления сортировки
+  // Сортируем системные плейлисты (Favorites всегда первый)
+  int _compareSystem(PlaylistNode a, PlaylistNode b) {
+    final aName = a.playlist.name.toLowerCase();
+    final bName = b.playlist.name.toLowerCase();
+    bool favorite(String name) =>
+        name.contains('favorite') ||
+        name.contains('избран') ||
+        name.contains('избр') ||
+        name.contains('favor');
+    if (favorite(aName)) return -1;
+    if (favorite(bName)) return 1;
+    return aName.compareTo(bName);
+  }
+
+  /// Порядок братьев внутри уровня; null — «по умолчанию» (как созданы).
+  int Function(PlaylistNode a, PlaylistNode b)? _siblingCompare() {
     switch (_sortBy) {
+      case 'name_asc':
+        return (a, b) => a.playlist.name
+            .toLowerCase()
+            .compareTo(b.playlist.name.toLowerCase());
       case 'name_desc':
-        _playlists = [...sortedRegular, ...systemPlaylists];
-        break;
+        return (a, b) => b.playlist.name
+            .toLowerCase()
+            .compareTo(a.playlist.name.toLowerCase());
       case 'date_desc':
+        return (a, b) => b.playlist.createdAt.compareTo(a.playlist.createdAt);
       case 'song_count_desc':
-        _playlists = [...systemPlaylists, ...sortedRegular];
-        break;
+        return (a, b) => b.playlist.songCount.compareTo(a.playlist.songCount);
+      case 'default':
       default:
-        _playlists = [...systemPlaylists, ...sortedRegular];
-        break;
+        return null;
     }
   }
 
@@ -684,7 +705,21 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.deletePlaylistTitle),
-        content: Text(l10n.deletePlaylistConfirm(playlist.name)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.deletePlaylistConfirm(playlist.name)),
+            // Группа удаляется без потомков: они остаются и поднимаются наверх.
+            if (findPlaylistNode(buildPlaylistTree(_playlists), playlist.id)
+                    ?.hasChildren ??
+                false)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(l10n.deleteGroupWarning),
+              ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1159,6 +1194,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Подсказка о переносе нужна, когда есть хотя бы две обычные строки.
+    final movableCount = _playlists.where((p) => !p.isSystem).length;
     return Scaffold(
       appBar: AppBar(
         title: const Icon(Icons.playlist_play, size: 28),
@@ -1213,7 +1250,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Create your first playlist to organize your songs',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurfaceVariant,
@@ -1222,232 +1262,543 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     ],
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _playlists.length,
-                  itemBuilder: (context, index) {
-                    final playlist = _playlists[index];
-                    return FutureBuilder<int>(
-                      future:
-                          _playlistService.getPlaylistSongCount(playlist.id),
-                      builder: (context, snapshot) {
-                        final songCount = snapshot.data ?? 0;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ListTile(
-                            leading: GestureDetector(
-                              onTap: () {
-                                if (!playlist.isSystem) {
-                                  _editPlaylistCover(playlist);
-                                }
-                              },
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: playlist.coverArtPath != null &&
-                                            playlist.coverArtPath!.isNotEmpty
-                                        ? null
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .secondaryContainer,
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      if (playlist.coverArtPath != null &&
-                                          playlist.coverArtPath!.isNotEmpty)
-                                        Positioned.fill(
-                                          child: CoverArtService
-                                              .buildCoverArtWidget(
-                                            title: playlist.name,
-                                            coverArtPath: playlist.coverArtPath,
-                                            coverArtVersion:
-                                                playlist.coverArtVersion,
-                                            size: 56,
-                                          ),
-                                        )
-                                      else
-                                        _buildDefaultLeading(playlist),
-                                      if (!playlist.isSystem)
-                                        Positioned.fill(
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  Colors.black.withOpacity(0.3),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: const Icon(
-                                              Icons.edit,
-                                              color: Colors.white,
-                                              size: 24,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            title: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    playlist.name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                if (playlist.musicFolderPath != null &&
-                                    playlist.musicFolderPath!.isNotEmpty)
-                                  const Icon(
-                                    Icons.folder_open,
-                                    size: 18,
-                                    color: Colors.green,
-                                  ),
-                              ],
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                    '$songCount ${l10n.allSongs.toLowerCase()}'),
-                                if (playlist.musicFolderPath != null &&
-                                    playlist.musicFolderPath!.isNotEmpty)
-                                  Text(
-                                    '${playlist.musicFolderPath!}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              ],
-                            ),
-                            trailing: playlist.isSystem
-                                ? null
-                                : PopupMenuButton<String>(
-                                    onSelected: (value) {
-                                      if (value == 'delete') {
-                                        _deletePlaylist(playlist);
-                                      } else if (value == 'rename') {
-                                        _renamePlaylist(playlist);
-                                      } else if (value == 'edit_cover') {
-                                        _editPlaylistCover(playlist);
-                                      } else if (value == 'link_folder') {
-                                        _linkFolderToPlaylist(playlist);
-                                      } else if (value == 'unlink_folder') {
-                                        _unlinkFolderFromPlaylist(playlist);
-                                      } else if (value == 'check_access') {
-                                        _checkFolderAccess(playlist);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      PopupMenuItem(
-                                        value: 'rename',
-                                        child: Row(
-                                          children: [
-                                            const Icon(
-                                                Icons.drive_file_rename_outline,
-                                                size: 20),
-                                            const SizedBox(width: 8),
-                                            Text(l10n.renamePlaylist),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'edit_cover',
-                                        child: Row(
-                                          children: [
-                                            const Icon(Icons.image, size: 20),
-                                            const SizedBox(width: 8),
-                                            Text(l10n.playlistCover),
-                                          ],
-                                        ),
-                                      ),
-                                      if (playlist.musicFolderPath == null ||
-                                          playlist.musicFolderPath!.isEmpty)
-                                        PopupMenuItem(
-                                          value: 'link_folder',
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.folder_open,
-                                                  size: 20),
-                                              const SizedBox(width: 8),
-                                              Text(l10n.selectMusicFolder),
-                                            ],
-                                          ),
-                                        )
-                                      else ...[
-                                        PopupMenuItem(
-                                          value: 'check_access',
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.check_circle,
-                                                  size: 20),
-                                              const SizedBox(width: 8),
-                                              Text(l10n.checkFolderAccess),
-                                            ],
-                                          ),
-                                        ),
-                                        PopupMenuItem(
-                                          value: 'unlink_folder',
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.folder_off,
-                                                  size: 20),
-                                              const SizedBox(width: 8),
-                                              Text('Unlink Folder'),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                      const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.delete,
-                                                size: 20, color: Colors.red),
-                                            SizedBox(width: 8),
-                                            Text('Delete',
-                                                style: TextStyle(
-                                                    color: Colors.red)),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => PlaylistSongsScreen(
-                                    playlist: playlist,
-                                    audioService: widget.audioService,
-                                    lyricsService: widget.lyricsService,
-                                    translationService:
-                                        widget.translationService,
-                                  ),
-                                ),
-                              );
-                              await _loadPlaylists();
-                            },
-                          ),
-                        );
-                      },
-                    );
-                  },
+              : Column(
+                  children: [
+                    if (movableCount >= 2) _buildTreeHeader(l10n),
+                    Expanded(
+                      child: Listener(
+                        // Палец тащит плейлист — следим за ним, чтобы у кромок
+                        // прокручивать список (lingotune-028).
+                        onPointerMove: _onListPointerMove,
+                        onPointerUp: (_) => _autoScroll.stop(),
+                        onPointerCancel: (_) => _autoScroll.stop(),
+                        child: ListView.builder(
+                          key: _listKey,
+                          controller: _scrollController,
+                          // Во время переноса все строки должны жить в дереве:
+                          // иначе источник жеста уедет за кэш и drag оборвётся
+                          // (приём из ReorderableListView).
+                          scrollCacheExtent: _dragged != null
+                              ? const ScrollCacheExtent.pixels(2500000)
+                              : null,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          itemCount: _rows.length,
+                          itemBuilder: (context, index) =>
+                              _buildTreeRow(context, _rows[index]),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
       floatingActionButton: FloatingActionButton(
         onPressed: _createPlaylist,
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  /// Строка над списком: подсказка про перенос, а когда тянут вложенный
+  /// плейлист — зона «вынести на верхний уровень».
+  Widget _buildTreeHeader(AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final draggingNested = _dragged?.parentId != null;
+    return DragTarget<Playlist>(
+      onWillAcceptWithDetails: (details) => details.data.parentId != null,
+      onAcceptWithDetails: (details) => _movePlaylist(details.data, null),
+      builder: (context, candidates, _) {
+        final active = candidates.isNotEmpty;
+        return Container(
+          color: active ? theme.colorScheme.primaryContainer : null,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(
+            children: [
+              Icon(
+                draggingNested
+                    ? Icons.vertical_align_top
+                    : Icons.drive_file_move_outlined,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  draggingNested
+                      ? l10n.playlistDropToTopLevel
+                      : l10n.playlistDragHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _onListPointerMove(PointerMoveEvent event) {
+    if (_dragged == null) return;
+    final viewport = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewport == null) return;
+    _autoScroll.update(
+      event,
+      viewport: viewport,
+      viewId: View.of(context).viewId,
+    );
+  }
+
+  void _finishDrag() {
+    _autoScroll.stop();
+    if (mounted) setState(() => _dragged = null);
+  }
+
+  Widget _buildTreeRow(BuildContext context, PlaylistTreeRow row) {
+    final playlist = row.playlist;
+    final card = FutureBuilder<int>(
+      future: _playlistService.getPlaylistSongCount(playlist.id),
+      initialData: _songCounts[playlist.id],
+      builder: (context, snapshot) {
+        final songCount = snapshot.data ?? 0;
+        _songCounts[playlist.id] = songCount;
+        final card = _buildPlaylistCard(
+          context,
+          playlist,
+          songCount: songCount,
+          node: row.node,
+          isExpanded: row.isExpanded,
+        );
+        if (playlist.isSystem) return card;
+        return DragIntoTarget<Playlist>(
+          data: playlist,
+          canAccept: (candidate) => canMovePlaylistInto(
+            _playlists,
+            candidate.id,
+            parentId: playlist.id,
+          ),
+          onAccept: (candidate) => _movePlaylist(candidate, playlist),
+          isDragging: _dragged?.id == playlist.id,
+          onDragStarted: () => setState(() => _dragged = playlist),
+          onDragFinished: _finishDrag,
+          feedback: _buildDragFeedback(context, playlist),
+          child: card,
+        );
+      },
+    );
+    if (row.depth == 0) return card;
+    // Дети — с отступом и направляющей слева: видно, в какую ветку вложены.
+    return Container(
+      padding: EdgeInsets.only(left: 8 + row.depth * kPlaylistTreeIndent),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: 1.5,
+          ),
+        ),
+      ),
+      child: card,
+    );
+  }
+
+  Widget _buildDragFeedback(BuildContext context, Playlist playlist) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      elevation: 6,
+      color: scheme.primaryContainer,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.drive_file_move_outlined,
+                size: 18, color: scheme.onPrimaryContainer),
+            const SizedBox(width: 6),
+            Text(
+              playlist.name,
+              style: TextStyle(
+                color: scheme.onPrimaryContainer,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlaylistCard(
+    BuildContext context,
+    Playlist playlist, {
+    required int songCount,
+    required PlaylistNode node,
+    required bool isExpanded,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    // Группа — плейлист, в который вложили другие: тап сворачивает/разворачивает
+    // ветку, «▶» включает весь раздел. Обычный плейлист открывается как раньше.
+    final isGroup = node.hasChildren;
+    final hasCover =
+        playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty;
+    final linkedFolder =
+        playlist.musicFolderPath != null &&
+            playlist.musicFolderPath!.isNotEmpty;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: GestureDetector(
+          onTap: () {
+            if (!playlist.isSystem) {
+              _editPlaylistCover(playlist);
+            }
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: hasCover ? null : theme.colorScheme.secondaryContainer,
+              ),
+              child: Stack(
+                children: [
+                  if (hasCover)
+                    Positioned.fill(
+                      child: CoverArtService.buildCoverArtWidget(
+                        title: playlist.name,
+                        coverArtPath: playlist.coverArtPath,
+                        coverArtVersion: playlist.coverArtVersion,
+                        size: 56,
+                      ),
+                    )
+                  else
+                    _buildDefaultLeading(playlist),
+                  if (!playlist.isSystem)
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.edit,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        title: Row(
+          children: [
+            if (isGroup) ...[
+              Icon(
+                isExpanded ? Icons.expand_more : Icons.chevron_right,
+                size: 22,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+              child: Text(
+                playlist.name,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (linkedFolder)
+              const Icon(Icons.folder_open, size: 18, color: Colors.green),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$songCount ${l10n.allSongs.toLowerCase()}'),
+            if (isGroup)
+              Text(
+                l10n.nestedPlaylistsCount(node.children.length),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            if (linkedFolder)
+              Text(
+                playlist.musicFolderPath!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
+        trailing: (isGroup || !playlist.isSystem)
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isGroup)
+                    IconButton(
+                      icon: const Icon(Icons.play_circle),
+                      tooltip: l10n.playGroup,
+                      iconSize: 26,
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _playGroup(playlist),
+                    ),
+                  if (!playlist.isSystem)
+                    _buildPlaylistMenu(
+                      playlist,
+                      node,
+                      l10n,
+                      songCount: songCount,
+                    ),
+                ],
+              )
+            : null,
+        onTap: () {
+          if (isGroup) {
+            _toggleGroup(playlist.id);
+          } else {
+            _openPlaylistSongs(playlist);
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _buildPlaylistMenu(
+    Playlist playlist,
+    PlaylistNode node,
+    AppLocalizations l10n, {
+    required int songCount,
+  }) {
+    final linkedFolder =
+        playlist.musicFolderPath != null &&
+            playlist.musicFolderPath!.isNotEmpty;
+    Widget item(IconData icon, String label, {Color? color}) {
+      return Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: color)),
+        ],
+      );
+    }
+
+    return PopupMenuButton<String>(
+      onSelected: (value) {
+        if (value == 'delete') {
+          _deletePlaylist(playlist);
+        } else if (value == 'rename') {
+          _renamePlaylist(playlist);
+        } else if (value == 'edit_cover') {
+          _editPlaylistCover(playlist);
+        } else if (value == 'move_into') {
+          _chooseParent(playlist);
+        } else if (value == 'move_to_top') {
+          _movePlaylist(playlist, null);
+        } else if (value == 'open_songs') {
+          _openPlaylistSongs(playlist);
+        } else if (value == 'link_folder') {
+          _linkFolderToPlaylist(playlist);
+        } else if (value == 'unlink_folder') {
+          _unlinkFolderFromPlaylist(playlist);
+        } else if (value == 'check_access') {
+          _checkFolderAccess(playlist);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'rename',
+          child: item(Icons.drive_file_rename_outline, l10n.renamePlaylist),
+        ),
+        PopupMenuItem(
+          value: 'edit_cover',
+          child: item(Icons.image, l10n.playlistCover),
+        ),
+        PopupMenuItem(
+          value: 'move_into',
+          child: item(Icons.drive_file_move_outline, l10n.movePlaylistInto),
+        ),
+        if (playlist.parentId != null)
+          PopupMenuItem(
+            value: 'move_to_top',
+            child: item(Icons.vertical_align_top, l10n.movePlaylistToTop),
+          ),
+        // Группа открывается тапом как ветка — её собственные песни доступны здесь.
+        if (node.hasChildren && songCount > 0)
+          PopupMenuItem(
+            value: 'open_songs',
+            child: item(Icons.library_music, l10n.openGroupSongs),
+          ),
+        if (!linkedFolder)
+          PopupMenuItem(
+            value: 'link_folder',
+            child: item(Icons.folder_open, l10n.selectMusicFolder),
+          )
+        else ...[
+          PopupMenuItem(
+            value: 'check_access',
+            child: item(Icons.check_circle, l10n.checkFolderAccess),
+          ),
+          PopupMenuItem(
+            value: 'unlink_folder',
+            child: item(Icons.folder_off, 'Unlink Folder'),
+          ),
+        ],
+        PopupMenuItem(
+          value: 'delete',
+          child: item(Icons.delete, 'Delete', color: Colors.red),
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _autoScroll.stop();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Группа (lingotune-028): свернуть/развернуть ветку.
+  void _toggleGroup(String id) {
+    setState(() {
+      if (!_expandedIds.remove(id)) _expandedIds.add(id);
+      _applySorting();
+    });
+  }
+
+  Future<void> _openPlaylistSongs(Playlist playlist) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PlaylistSongsScreen(
+          playlist: playlist,
+          audioService: widget.audioService,
+          lyricsService: widget.lyricsService,
+          translationService: widget.translationService,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadPlaylists();
+  }
+
+  /// Вложить [playlist] в [parent] (null — вынести на верхний уровень).
+  Future<void> _movePlaylist(Playlist playlist, Playlist? parent) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final moved = await _playlistService.movePlaylist(
+        playlist.id,
+        parentId: parent?.id,
+      );
+      if (!mounted) return;
+      if (!moved) {
+        _showMessage(l10n.playlistMoveRejected, error: true);
+        return;
+      }
+      // Группу, куда положили, раскрываем — результат виден сразу.
+      if (parent != null) _expandedIds.add(parent.id);
+      await _loadPlaylists();
+      if (!mounted) return;
+      _showMessage(
+        parent == null
+            ? l10n.playlistMovedToTop(playlist.name)
+            : l10n.playlistMovedInto(playlist.name, parent.name),
+      );
+    } catch (e) {
+      debugPrint('✗ Error moving playlist: $e');
+      if (mounted) _showMessage(e.toString(), error: true);
+    }
+  }
+
+  /// «Переместить в…» — запасной путь без перетаскивания (и для длинных
+  /// списков): выбираем нового родителя из дерева.
+  Future<void> _chooseParent(Playlist playlist) async {
+    final l10n = AppLocalizations.of(context)!;
+    final rows = movableIntoRows(_playlists, playlist.id);
+    if (rows.isEmpty) {
+      _showMessage(l10n.playlistNoMoveTargets);
+      return;
+    }
+    final Playlist? parent = await showDialog<Playlist>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.movePlaylistInto),
+        children: [
+          for (final row in rows)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, row.playlist),
+              child: Padding(
+                padding: EdgeInsets.only(left: 16.0 * row.depth),
+                child: Row(
+                  children: [
+                    if (row.hasChildren) ...[
+                      const Icon(Icons.folder_open, size: 20),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(child: Text(row.playlist.name)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (parent == null || !mounted) return;
+    await _movePlaylist(playlist, parent);
+  }
+
+  /// «Включить раздел» (lingotune-028): очередь из всех песен ветки —
+  /// свои, затем каждого вложенного. Песню готовим к плееру так же, как это
+  /// делает PlaylistSongsScreen.
+  Future<void> _playGroup(Playlist playlist) async {
+    try {
+      final songs = await _playlistService.getSongsInGroup(playlist);
+      if (songs.isEmpty || !mounted) return;
+      final song = songs.first;
+      widget.lyricsService.clear();
+      widget.translationService.clear();
+      await _songTranslationLoader.loadAllTranslationsForPlayer(
+        context,
+        song,
+        widget.translationService,
+      );
+      if (song.lrcPath != null && song.lrcPath!.isNotEmpty) {
+        await widget.lyricsService.loadLrcFile(song.lrcPath!);
+      }
+      await widget.audioService.loadAudio(song.audioPath);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => PlayerScreen(
+            audioService: widget.audioService,
+            lyricsService: widget.lyricsService,
+            translationService: widget.translationService,
+            song: song,
+            playlistSongs: songs,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      await _loadPlaylists();
+    } catch (e) {
+      debugPrint('✗ Error playing playlist group: $e');
+      if (mounted) _showMessage(e.toString(), error: true);
+    }
+  }
+
+  void _showMessage(String text, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? Colors.red : null,
       ),
     );
   }
