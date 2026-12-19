@@ -721,7 +721,13 @@ audio_session-end + sweep — политика lingotune-011 не тронута
   `VideoViewWidget` in the lyrics area; `VideoFullscreenPage` opens
   automatically on landscape orientation (`didChangeMetrics` in
   PlayerScreen) and closes on portrait; tap on video toggles the MASTER
-  player. The inline widget owns the decoder lifecycle (`stop()` on
+  player. The paused-state center `▶` overlay is
+  `VideoCenterPlayIcon` (v5.12.12, lingotune-030) and MUST stay inside
+  `IgnorePointer`: a bare `Icon` (RichText) hit-tests its whole box
+  (`RenderParagraph.hitTestSelf → true`), so without it the overlay
+  swallowed taps and "pause by tap worked, but tapping the play icon
+  did nothing" — the full-frame GestureDetector never saw them.
+  The inline widget owns the decoder lifecycle (`stop()` on
   unmount); `PlayerScreen` disposes the service in `dispose()`.
   The shadow controller MUST be created with
   `VideoPlayerOptions(mixWithOthers: true)` (v5.12.8, lingotune-026):

@@ -93,11 +93,7 @@ class _VideoViewWidgetState extends State<VideoViewWidget> {
                           ),
                         ),
                         if (!controller.value.isPlaying)
-                          Center(
-                            child: Icon(Icons.play_arrow,
-                                size: 64,
-                                color: Colors.white.withValues(alpha: 0.6)),
-                          ),
+                          const VideoCenterPlayIcon(),
                         Positioned(
                           right: 8,
                           bottom: 8,
@@ -212,25 +208,25 @@ class _VideoFullscreenPageState extends State<VideoFullscreenPage> {
     if (widget.onSwipeNext == null && widget.onSwipePrevious == null) {
       return Scaffold(backgroundColor: Colors.black, body: _buildBody());
     }
-  return Scaffold(
-    backgroundColor: Colors.black,
-    // Свайп влево/вправо — следующий/предыдущий трек (lingotune-028). Слой
-    // вокруг всего тела: работает и пока кадр грузится, и при ошибке видео.
-    body: SwipeTrackLayer(
-      onSwipeNext: widget.onSwipeNext!,
-      onSwipePrevious: widget.onSwipePrevious!,
-      canSwipeNext: () => widget.canSwipeNext?.call() ?? true,
-      canSwipePrevious: () => widget.canSwipePrevious?.call() ?? true,
-      child: _buildBody(),
-    ),
-  );
+    return Scaffold(
+      backgroundColor: Colors.black,
+      // Свайп влево/вправо — следующий/предыдущий трек (lingotune-028). Слой
+      // вокруг всего тела: работает и пока кадр грузится, и при ошибке видео.
+      body: SwipeTrackLayer(
+        onSwipeNext: widget.onSwipeNext!,
+        onSwipePrevious: widget.onSwipePrevious!,
+        canSwipeNext: () => widget.canSwipeNext?.call() ?? true,
+        canSwipePrevious: () => widget.canSwipePrevious?.call() ?? true,
+        child: _buildBody(),
+      ),
+    );
   }
 
   /// Кадр видео во всех состояниях теневого плеера (готов, грузится,
   /// ошибка) — общее тело полноэкранной страницы со свайпом и без.
   Widget _buildBody() {
     return ValueListenableBuilder<VideoShadowStatus>(
-    valueListenable: widget.videoShadow.status,
+      valueListenable: widget.videoShadow.status,
       builder: (context, status, _) {
         final controller = widget.videoShadow.controller;
         switch (status) {
@@ -259,11 +255,7 @@ class _VideoFullscreenPageState extends State<VideoFullscreenPage> {
                       ),
                     ),
                     if (!controller.value.isPlaying)
-                      Center(
-                        child: Icon(Icons.play_arrow,
-                            size: 96,
-                            color: Colors.white.withValues(alpha: 0.6)),
-                      ),
+                      const VideoCenterPlayIcon(size: 96),
                     Positioned(
                       top: 8,
                       right: 8,
@@ -298,6 +290,29 @@ class _VideoFullscreenPageState extends State<VideoFullscreenPage> {
             return const Center(child: CircularProgressIndicator());
         }
       },
+    );
+  }
+}
+
+/// Центральная иконка «▶» поверх паузнутого видео (инлайн и фуллскрин).
+///
+/// Обязательна в [IgnorePointer] (lingotune-030): голый Icon (RichText)
+/// сам перехватывает тапы по своему боксу (RenderParagraph.hitTestSelf →
+/// true), и тап ровно по «▶» не доходил до GestureDetector'а под ним —
+/// пауза по тапу работала, а возобновление — нет. Иконка — индикатор,
+/// а не кнопка: кликает вся площадь кадра.
+class VideoCenterPlayIcon extends StatelessWidget {
+  const VideoCenterPlayIcon({super.key, this.size = 64});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Center(
+        child: Icon(Icons.play_arrow,
+            size: size, color: Colors.white.withValues(alpha: 0.6)),
+      ),
     );
   }
 }
