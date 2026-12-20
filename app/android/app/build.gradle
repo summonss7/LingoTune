@@ -44,9 +44,9 @@ if (flutterVersionName == null) {
           applicationId "com.lingotune.app"
           minSdkVersion flutter.minSdkVersion
           targetSdkVersion 35
-          versionCode 256
+          versionCode 257
                     versionName flutterVersionName
-                            archivesBaseName = "LingoTune-v5.12.12"
+                            archivesBaseName = "LingoTune-v5.12.13"
       }
 
      buildTypes {

@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.12';
+  static const String version = '5.12.13';
 
-  static const String versionCode = '256';
+  static const String versionCode = '257';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -24,6 +24,7 @@ class AppInfo {
       'Start learning languages the fun way today!';
 
   static const List<String> features = [
+    '🌐 Playlists screen: menu, sorting and empty state localized (11 languages)',
     '🎬 Tap the ▶ overlay on paused video to resume playback',
     '🎵 Play your favorite songs',
     '📝 View synchronized lyrics in real-time',

@@ -45,6 +45,26 @@ class AppLocalizationsRo extends AppLocalizations {
   String get delete => 'Ștergere';
 
   @override
+  String get unlinkFolder => 'Deconectează folderul';
+
+  @override
+  String get sortPlaylists => 'Sortare playlist-uri';
+
+  @override
+  String get createFirstPlaylistHint => 'Creează primul tău playlist pentru a-ți organiza melodiile';
+
+  @override
+  String get failedToLoadPlaylists => 'Nu s-au putut încărca playlist-urile:';
+
+  @override
+  String get myPlaylistHint => 'Playlist-ul meu';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return 'Verificarea permisiunilor a eșuat: $error';
+  }
+
+  @override
   String get edit => 'Editare';
 
   @override

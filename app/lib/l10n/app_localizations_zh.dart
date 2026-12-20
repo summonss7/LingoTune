@@ -45,6 +45,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get delete => '删除';
 
   @override
+  String get unlinkFolder => '取消链接文件夹';
+
+  @override
+  String get sortPlaylists => '排序播放列表';
+
+  @override
+  String get createFirstPlaylistHint => '创建你的第一个播放列表来整理歌曲';
+
+  @override
+  String get failedToLoadPlaylists => '加载播放列表失败：';
+
+  @override
+  String get myPlaylistHint => '我的播放列表';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return '权限检查失败：$error';
+  }
+
+  @override
   String get edit => '编辑';
 
   @override

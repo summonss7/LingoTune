@@ -185,6 +185,42 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get delete;
 
+  /// No description provided for @unlinkFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink Folder'**
+  String get unlinkFolder;
+
+  /// No description provided for @sortPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort playlists'**
+  String get sortPlaylists;
+
+  /// No description provided for @createFirstPlaylistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your first playlist to organize your songs'**
+  String get createFirstPlaylistHint;
+
+  /// No description provided for @failedToLoadPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load playlists:'**
+  String get failedToLoadPlaylists;
+
+  /// No description provided for @myPlaylistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'My Playlist'**
+  String get myPlaylistHint;
+
+  /// No description provided for @permissionCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission check failed: {error}'**
+  String permissionCheckFailed(Object error);
+
   /// No description provided for @edit.
   ///
   /// In en, this message translates to:

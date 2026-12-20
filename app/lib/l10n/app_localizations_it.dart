@@ -45,6 +45,26 @@ class AppLocalizationsIt extends AppLocalizations {
   String get delete => 'Elimina';
 
   @override
+  String get unlinkFolder => 'Scollega cartella';
+
+  @override
+  String get sortPlaylists => 'Ordina playlist';
+
+  @override
+  String get createFirstPlaylistHint => 'Crea la tua prima playlist per organizzare le tue canzoni';
+
+  @override
+  String get failedToLoadPlaylists => 'Impossibile caricare le playlist:';
+
+  @override
+  String get myPlaylistHint => 'La mia playlist';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return 'Verifica delle autorizzazioni non riuscita: $error';
+  }
+
+  @override
   String get edit => 'Modifica';
 
   @override

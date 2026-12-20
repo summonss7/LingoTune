@@ -45,6 +45,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delete => 'حذف';
 
   @override
+  String get unlinkFolder => 'إلغاء ربط المجلد';
+
+  @override
+  String get sortPlaylists => 'ترتيب قوائم التشغيل';
+
+  @override
+  String get createFirstPlaylistHint => 'أنشئ قائمة التشغيل الأولى لتنظيم أغانيك';
+
+  @override
+  String get failedToLoadPlaylists => 'فشل تحميل قوائم التشغيل:';
+
+  @override
+  String get myPlaylistHint => 'قائمة التشغيل الخاصة بي';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return 'فشل التحقق من الأذونات: $error';
+  }
+
+  @override
   String get edit => 'تعديل';
 
   @override

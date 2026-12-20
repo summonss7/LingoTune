@@ -45,6 +45,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get delete => 'Удалить';
 
   @override
+  String get unlinkFolder => 'Отвязать папку';
+
+  @override
+  String get sortPlaylists => 'Сортировать плейлисты';
+
+  @override
+  String get createFirstPlaylistHint => 'Создайте свой первый плейлист, чтобы упорядочить песни';
+
+  @override
+  String get failedToLoadPlaylists => 'Не удалось загрузить плейлисты:';
+
+  @override
+  String get myPlaylistHint => 'Мой плейлист';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return 'Не удалось проверить разрешения: $error';
+  }
+
+  @override
   String get edit => 'Редактировать';
 
   @override

@@ -98,9 +98,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       });
 
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to load playlists: $e'),
+            content: Text('${l10n.failedToLoadPlaylists} $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -134,8 +135,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     // Объединяем в зависимости от направления сортировки: от Я к А —
     // обычные выше системных, иначе системные первыми.
-    final roots =
-        _sortBy == 'name_desc' ? [...regular, ...system] : [...system, ...regular];
+    final roots = _sortBy == 'name_desc'
+        ? [...regular, ...system]
+        : [...system, ...regular];
     _rows = flattenPlaylistTree(roots, expandedIds: _expandedIds);
   }
 
@@ -341,7 +343,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 controller: controller,
                 decoration: InputDecoration(
                   labelText: l10n.playlistName,
-                  hintText: 'My Playlist',
+                  hintText: l10n.myPlaylistHint,
                   prefixIcon: const Icon(Icons.edit),
                 ),
                 onChanged: (value) {
@@ -862,7 +864,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content:
-                  Text(l10n.errorWithMessage('Permission check failed: $e')),
+                  Text(l10n.errorWithMessage(l10n.permissionCheckFailed(e))),
               backgroundColor: Colors.red,
             ),
           );
@@ -1203,7 +1205,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort_by_alpha),
-            tooltip: 'Sort playlists',
+            tooltip: l10n.sortPlaylists,
             onSelected: _sortPlaylists,
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -1249,11 +1251,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Create your first playlist to organize your songs',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(
+                        l10n.createFirstPlaylistHint,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurfaceVariant,
@@ -1442,9 +1441,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     final isGroup = node.hasChildren;
     final hasCover =
         playlist.coverArtPath != null && playlist.coverArtPath!.isNotEmpty;
-    final linkedFolder =
-        playlist.musicFolderPath != null &&
-            playlist.musicFolderPath!.isNotEmpty;
+    final linkedFolder = playlist.musicFolderPath != null &&
+        playlist.musicFolderPath!.isNotEmpty;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -1576,9 +1574,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     AppLocalizations l10n, {
     required int songCount,
   }) {
-    final linkedFolder =
-        playlist.musicFolderPath != null &&
-            playlist.musicFolderPath!.isNotEmpty;
+    final linkedFolder = playlist.musicFolderPath != null &&
+        playlist.musicFolderPath!.isNotEmpty;
     Widget item(IconData icon, String label, {Color? color}) {
       return Row(
         children: [
@@ -1647,12 +1644,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ),
           PopupMenuItem(
             value: 'unlink_folder',
-            child: item(Icons.folder_off, 'Unlink Folder'),
+            child: item(Icons.folder_off, l10n.unlinkFolder),
           ),
         ],
         PopupMenuItem(
           value: 'delete',
-          child: item(Icons.delete, 'Delete', color: Colors.red),
+          child: item(Icons.delete, l10n.delete, color: Colors.red),
         ),
       ],
     );

@@ -45,6 +45,26 @@ class AppLocalizationsUk extends AppLocalizations {
   String get delete => 'Видалити';
 
   @override
+  String get unlinkFolder => 'Від\'єднати папку';
+
+  @override
+  String get sortPlaylists => 'Сортувати плейлисти';
+
+  @override
+  String get createFirstPlaylistHint => 'Створіть свій перший плейлист, щоб упорядкувати пісні';
+
+  @override
+  String get failedToLoadPlaylists => 'Не вдалося завантажити плейлисти:';
+
+  @override
+  String get myPlaylistHint => 'Мій плейлист';
+
+  @override
+  String permissionCheckFailed(Object error) {
+    return 'Не вдалося перевірити дозволи: $error';
+  }
+
+  @override
   String get edit => 'Редагувати';
 
   @override
