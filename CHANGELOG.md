@@ -633,3 +633,30 @@
   - на устройстве не проверялось (эмулятора с данными LingoTune нет): тап по иконке ▶ на паузнутом видео
      (инлайн и полный экран) — просьба подтвердить Артёму после автообновления.
 - Коммит: 08512a3 «релиз v5.12.12 (code 256): тап по иконке ▶ на паузнутом видео продолжает воспроизведение — оверлей больше не перехватывает тапы (lingotune-030)»
+
+## 20.12.2026, 02:06 — lingotune-029: локализация экрана плейлистов — зашитые английские строки переведены на 11 языков
+- Начало работы: 20.12.2026, 01:57
+- Окончание работы: 20.12.2026, 02:06
+- Что сделано:
+  1. app/lib/screens/playlist_screen.dart: последние пользовательские строки-литералы переведены на ключи
+     AppLocalizations: «Delete» → готовый l10n.delete; «Unlink Folder» → unlinkFolder; tooltip «Sort playlists» →
+     sortPlaylists; пустое состояние «Create your first playlist to organize your songs» → createFirstPlaylistHint;
+     «Failed to load playlists: $e» → failedToLoadPlaylists; сверх списка карточки — по критерию «ноль литералов»:
+     hintText «My Playlist» → myPlaylistHint и «Permission check failed: $e» (внутри l10n.errorWithMessage) →
+     permissionCheckFailed с плейсхолдером {error}.
+  2. 6 новых ключей добавлены во все 11 ARB-файлов (app/lib/l10n: en/ru/uk/de/es/fr/it/pt/ro/ar/zh), перевод
+     выровнен с терминологией файлов (папка/плейлист/сортировка); flutter gen-l10n перегенерировал
+     app_localizations*.dart; dart format по изменённому файлу.
+  3. Версия 5.12.13 (versionCode 257): pubspec.yaml, app_info.dart (version, versionCode, строка в features),
+     build.gradle (versionCode, archivesBaseName). Карточка build: true — Артём включил сборку версии (aila-418).
+- Как проверено:
+  - flutter analyze: 228 issues, 0 ошибок — ровно базовый уровень, новых замечаний нет;
+  - flutter test: 197 passed;
+  - скан строк-литералов по playlist_screen.dart: пользовательских не осталось (только смайлы-префиксы меню
+    сортировки, debugPrint и технические значения);
+  - релизная сборка build_apk_v5.7.4.ps1: BUILD SUCCESSFUL → builds\LingoTune-v5.12.13.apk (216,28 МБ);
+  - публикация publish_release.ps1 -Notes …: центр Aila OK — манифест 5.12.13 (code 257), sha256 a00e7ecd7887…;
+    GitHub-резерв пропущен (токен не задан — задокументированный резерв);
+  - копия проекта до правок: backup.bat → backups$BK;
+  - визуально на остальных локалях не проверялось (перевод по ключам ARB, скриншоты UI не снимались).
+- Коммит: 481fc4f «релиз v5.12.13 (code 257): локализация экрана плейлистов — пункты меню, сортировка, пустое состояние и сообщения об ошибках переведены на 11 языков (lingotune-029)»
