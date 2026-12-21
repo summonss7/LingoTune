@@ -2447,4 +2447,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Las listas anidadas se conservarán y pasarán al nivel superior.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Veces que se reproduce la pista seguidas: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => '¿Cuántas veces reproducir la pista?';
 }

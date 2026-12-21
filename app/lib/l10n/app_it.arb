@@ -781,5 +781,8 @@
       "playlistMovedToTop": "«{name}» spostata al livello principale",
       "playlistMoveRejected": "Una playlist non può essere annidata in se stessa o in una delle sue annidate",
       "playlistNoMoveTargets": "Non esiste una seconda playlist in cui annidarla",
-      "deleteGroupWarning": "Le playlist annidate saranno conservate e spostate al livello principale."
+      "deleteGroupWarning": "Le playlist annidate saranno conservate e spostate al livello principale.",
+      "playCountTooltip": "Volte in cui riprodurre il brano di seguito: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "Quante volte riprodurre il brano"
 }

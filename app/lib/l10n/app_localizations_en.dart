@@ -2447,4 +2447,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Nested playlists will stay — they will be moved to the top level.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Times to play the track in a row: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'How many times to play the track';
 }

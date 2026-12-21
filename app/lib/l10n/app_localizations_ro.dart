@@ -2447,4 +2447,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Playlist-urile imbricate rămân și vor fi mutate la nivelul principal.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'De câte ori se redă pista la rând: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'De câte ori să se reda pista';
 }

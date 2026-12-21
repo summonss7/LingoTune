@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ab_repeat_controller.dart';
 import 'background_audio_handler.dart';
+import 'play_repeat_counter.dart';
 import '../models/song.dart';
 import '../models/loop_mode.dart';
 
@@ -48,6 +49,12 @@ class AudioService extends ChangeNotifier {
 
   AbRepeatController get abRepeat => _abRepeat;
 
+  /// Режим «N прослушиваний подряд» (lingotune-032, кнопка «×N» после A–B):
+  /// сколько раз трек уже прозвучал и пора ли запустить его заново — решает
+  /// счётчик; сервис лишь исполняет решение (рестарт хендлера, как в
+  /// LoopMode.one) и оповещает экран ([isTrackRepeatPending]).
+  final PlayRepeatCounter _playRepeat = PlayRepeatCounter();
+
   StreamSubscription? _playbackEventSubscription;
   StreamSubscription? _positionSubscription;
   StreamSubscription? _durationSubscription;
@@ -71,6 +78,17 @@ class AudioService extends ChangeNotifier {
   Song? get currentSong => _currentSong;
   List<int>? get shuffledPlaylist => _shuffledIndices;
 
+  /// Число прослушиваний трека подряд (1–5).
+  int get playRepeatCount => _playRepeat.count;
+
+  /// Сам счётчик (варианты меню кнопки «×N» — [PlayRepeatCounter.options]).
+  PlayRepeatCounter get playRepeat => _playRepeat;
+
+  /// Последнее завершение трека ушло в повтор по счётчику прослушиваний:
+  /// экран и его watchdog в этом случае перезапускают ТЕКУЩИЙ трек вместо
+  /// перехода к следующему.
+  bool get isTrackRepeatPending => _playRepeat.pending;
+
   AudioService() {
     _loadPlaybackSettings();
     _initPlayer();
@@ -87,6 +105,7 @@ class AudioService extends ChangeNotifier {
         _loopMode = LoopMode.off;
       }
       _isShuffleEnabled = prefs.getBool('isShuffleEnabled') ?? false;
+      _playRepeat.setCount(prefs.getInt('playRepeatCount') ?? 1);
       _globalPlaybackSpeed = prefs.getDouble('playbackSpeed') ?? 1.0;
       // На старте (песня ещё не установлена) активная скорость = глобальная.
       _playbackSpeed = _globalPlaybackSpeed;
@@ -111,6 +130,7 @@ class AudioService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('loopMode', _loopMode.index);
       await prefs.setBool('isShuffleEnabled', _isShuffleEnabled);
+      await prefs.setInt('playRepeatCount', _playRepeat.count);
       // Сохраняем именно ГЛОБАЛЬНУЮ скорость, чтобы per-song override не
       // затирал дефолтное значение для остальных песен.
       await prefs.setDouble('playbackSpeed', _globalPlaybackSpeed);
@@ -186,7 +206,12 @@ class AudioService extends ChangeNotifier {
     _playbackEventSubscription = _player.playbackEventStream.listen((event) {
       _isPlaying = _player.playing;
       if (event.processingState == ProcessingState.completed) {
+        // Счётчик прослушиваний (lingotune-032): решение — до уведомления
+        // экрана, чтобы тот увидел свежий isTrackRepeatPending.
+        resolveTrackCompletion();
         _onSongCompleted();
+      } else {
+        _playRepeat.notePlayback();
       }
       notifyListeners();
     }, onError: (Object e, StackTrace stackTrace) {
@@ -266,6 +291,49 @@ class AudioService extends ChangeNotifier {
     // вооружает watchdog-страховку (сам рестарт — `_restartLoopOne` хендлера
     // либо study-путь `onStudyCompleted` → `_playSong`).
     onSongComplete?.call();
+  }
+
+  /// Число прослушиваний трека подряд, 1–5 (lingotune-032). Персистится как
+  /// loop/shuffle — это режим прослушивания, а не разовое действие.
+  void setPlayRepeatCount(int count) {
+    if (count == _playRepeat.count) return;
+    _playRepeat.setCount(count);
+    _savePlaybackSettings();
+    notifyListeners();
+  }
+
+  /// Естественное завершение трека (lingotune-032): учитывает его в счётчике
+  /// прослушиваний и, если трек ещё не прозвучал нужное число раз, запускает
+  /// его заново. Возвращает true, если завершение ушло в повтор. Идемпотентно
+  /// в пределах одного завершения: вызывается и из стрима плеера, и из
+  /// study-пути экрана (его детектор может сработать первым).
+  bool resolveTrackCompletion() {
+    if (!_playRepeat.resolve(loopOne: _loopMode == LoopMode.one)) {
+      return false;
+    }
+    final handler = _backgroundHandler;
+    if (handler != null) {
+      // При активной study-сессии переходом владеет экран (onStudyCompleted →
+      // _playSong: полная перезагрузка + чистый рестарт study) — сырой рестарт
+      // здесь только мешал бы (как и в LoopMode.one, v5.8.12).
+      if (handler.isStudySessionActive?.call() ?? false) {
+        return true;
+      }
+      handler.restartForPlayCount();
+    } else {
+      unawaited(_restartLocalForPlayCount());
+    }
+    return true;
+  }
+
+  /// Рестарт без handler'а (локальный плеер): seek в начало + play.
+  Future<void> _restartLocalForPlayCount() async {
+    try {
+      await _player.seek(Duration.zero);
+      await _player.play();
+    } catch (e) {
+      debugPrint('✗ AudioService: play-count repeat error: $e');
+    }
   }
 
   Future<void> loadAudio(String audioPath) async {
@@ -614,6 +682,9 @@ class AudioService extends ChangeNotifier {
 
   void setCurrentSong(Song song) {
     _currentSong = song;
+    // Другой трек — счётчик прослушиваний начинается заново; перезагрузка
+    // того же (loop-one, study, watchdog) счётчик сохраняет.
+    _playRepeat.noteSong(song.id);
     currentSongIdNotifier.value = song.id;
     debugPrint('✓ AudioService: Current song set to: ${song.title}');
   }
@@ -637,6 +708,7 @@ class AudioService extends ChangeNotifier {
 
     await loadAudio(song.audioPath);
     _currentSong = song;
+    _playRepeat.noteSong(song.id);
     currentSongIdNotifier.value = song.id;
     notifyListeners();
 
@@ -722,6 +794,7 @@ class AudioService extends ChangeNotifier {
     _playerStateSubscription?.cancel();
     _abPositionSubscription?.cancel();
     _abRepeat.dispose();
+    _playRepeat.dispose();
     _player.dispose();
     _backgroundHandler?.stop();
     currentSongIdNotifier.dispose();

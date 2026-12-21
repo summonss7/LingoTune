@@ -2447,4 +2447,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Verschachtelte Playlists bleiben erhalten und werden auf die oberste Ebene geholt.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Wie oft der Titel hintereinander gespielt wird: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'Wie oft den Titel hintereinander abspielen?';
 }

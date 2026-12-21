@@ -2447,4 +2447,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Le playlist annidate saranno conservate e spostate al livello principale.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Volte in cui riprodurre il brano di seguito: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'Quante volte riprodurre il brano';
 }

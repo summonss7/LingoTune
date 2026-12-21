@@ -785,5 +785,8 @@
       "playlistMovedToTop": "\"{name}\" moved to the top level",
       "playlistMoveRejected": "A playlist can't be nested into itself or into its own nested playlist",
       "playlistNoMoveTargets": "There is no other playlist to nest it into",
-      "deleteGroupWarning": "Nested playlists will stay — they will be moved to the top level."
+      "deleteGroupWarning": "Nested playlists will stay — they will be moved to the top level.",
+      "playCountTooltip": "Times to play the track in a row: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "How many times to play the track"
 }

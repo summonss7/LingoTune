@@ -781,5 +781,8 @@
       "playlistMovedToTop": "«{name}» винесено на верхній рівень",
       "playlistMoveRejected": "Плейлист не можна вкласти в самого себе або у свій вкладений",
       "playlistNoMoveTargets": "Немає іншого плейлиста, куди можна вкласти",
-      "deleteGroupWarning": "Вкладені плейлисти залишаться — їх буде винесено на верхній рівень."
+      "deleteGroupWarning": "Вкладені плейлисти залишаться — їх буде винесено на верхній рівень.",
+      "playCountTooltip": "Кількість прослуховувань треку підряд: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "Скільки разів відтворювати трек"
 }

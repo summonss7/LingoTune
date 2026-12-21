@@ -30,6 +30,7 @@ import '../services/export_import_service.dart';
 import '../services/database_service.dart';
 import '../services/folder_config_service.dart';
 import '../services/phone_call_service.dart';
+import '../services/play_repeat_counter.dart';
 import '../services/permission_gate.dart';
 import '../services/tts_coordinator.dart';
 import '../services/video_shadow_service.dart';
@@ -92,6 +93,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   // без сравнения с прошлым build'ом).
   bool _abActiveLast = false;
   bool _abMarkedLast = false;
+
+  /// Число прослушиваний «×N» с прошлого кадра (lingotune-032): кнопка
+  /// перерисовывается сразу после выбора в меню.
+  int _playCountLast = 1;
   final Random _random = Random();
 
   /// Корректор позиции для подсветки строк (wall-clock интерполяция против
@@ -609,9 +614,17 @@ class _PlayerScreenState extends State<PlayerScreen>
     final ab = widget.audioService.abRepeat;
     final abChanged =
         ab.isActive != _abActiveLast || (ab.start != null) != _abMarkedLast;
-    if (newLoop != _loopMode || newShuffle != _isShuffleEnabled || abChanged) {
+    // Число прослушиваний «×N» (lingotune-032) — кнопка перерисовывается
+    // сразу после выбора в меню.
+    final newPlayCount = widget.audioService.playRepeatCount;
+    final playCountChanged = newPlayCount != _playCountLast;
+    if (newLoop != _loopMode ||
+        newShuffle != _isShuffleEnabled ||
+        abChanged ||
+        playCountChanged) {
       _abActiveLast = ab.isActive;
       _abMarkedLast = ab.start != null;
+      _playCountLast = newPlayCount;
       setState(() {
         _loopMode = newLoop;
         _isShuffleEnabled = newShuffle;
@@ -699,7 +712,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       //   • хендлер ещё крутит свои ретраи (_restartLoopOne) — ждём;
       //   • completed и играет → классический no-op trap (playing=true
       //     переживает completed, звука нет) → полная перезагрузка песни.
-      if (_loopMode == LoopMode.one) {
+      // Повтор по счётчику прослушиваний «×N» (lingotune-032) идёт по той же
+      // ветке: рестарт не удался — полная перезагрузка ТЕКУЩЕГО трека.
+      if (_loopMode == LoopMode.one ||
+          widget.audioService.isTrackRepeatPending) {
         final restarting =
             widget.audioService.backgroundHandler?.isRestartingLoopOne ?? false;
         if (!completed) {
@@ -1096,9 +1112,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         'song=${_currentSong.id}, isActive=${_studyModeService.isActive}, '
         'load=$_isSongLoading');
     debugPrint('▶ Study mode completed song — triggering loop/next');
-    if (_loopMode == LoopMode.one) {
-      // Repeat current song from the start (reload so study mode restarts
-      // cleanly from line 0).
+    // LoopMode.one or the play-count repeat (lingotune-032): repeat current
+    // song from the start (reload so study mode restarts cleanly from line
+    // 0). AudioService resolves the completion exactly once — its stream may
+    // already have done it, or this study detector got there first.
+    if (_loopMode == LoopMode.one ||
+        widget.audioService.resolveTrackCompletion()) {
       await _playSong(_currentSong);
     } else {
       // Advance (LoopMode.all/allPlaylists/shuffle wrap; off does nothing at
@@ -1806,8 +1825,14 @@ class _PlayerScreenState extends State<PlayerScreen>
       // трек реально перезапустился, и при сбое форсит полную перезагрузку
       // (раньше loop-one был единственным режимом вообще без страховки —
       // «ставлю одну песню по кругу, а она не играет»).
-      if (_loopMode == LoopMode.one) {
-        _studyEvt('onSongComplete: loop-one — arming safety watchdog');
+      // Повтор по счётчику прослушиваний «×N» (lingotune-032) — та же
+      // страховочная сеть: рестарт делают хендлер либо study-путь.
+      final repeatCurrent = _loopMode == LoopMode.one ||
+          widget.audioService.isTrackRepeatPending;
+      if (repeatCurrent) {
+        _studyEvt('onSongComplete: '
+            '${_loopMode == LoopMode.one ? 'loop-one' : 'play-count repeat'} '
+            '— arming safety watchdog');
         _loopOneForceReloads = 0;
         _armCompletionWatchdog();
         return;
@@ -3451,6 +3476,106 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  /// Кнопка числа прослушиваний трека подряд «×N» (lingotune-032): тап —
+  /// меню 1–5. Значение > 1 подсвечено, как активная кнопка A–B. Сам повтор
+  /// (рестарт трека после естественного завершения) исполняют
+  /// AudioService/BackgroundAudioHandler — работает и в фоне; в study-режиме
+  /// повтор делает экран (перезагрузка + чистый рестарт study).
+  Widget _buildPlayCountButton({double iconSize = 32.0, double? buttonSize}) {
+    final localizations = AppLocalizations.of(context)!;
+    final count = widget.audioService.playRepeatCount;
+    final active = count > 1;
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: active
+            ? Theme.of(context).colorScheme.primaryContainer
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        border: active ? Border.all(color: accent, width: 2) : null,
+      ),
+      child: MenuAnchor(
+        menuChildren: [
+          // Заголовок ограничен по ширине: иначе длинная строка растягивает
+          // меню шире экрана, и панель уезжает за левый край.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: Text(
+                localizations.playCountMenuTitle,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ),
+          for (final n in PlayRepeatCounter.options)
+            MenuItemButton(
+              onPressed: () => widget.audioService.setPlayRepeatCount(n),
+              trailingIcon: n == count
+                  ? Icon(Icons.check, size: 20, color: accent)
+                  : null,
+              child: Text('×$n'),
+            ),
+        ],
+        builder: (context, controller, _) => IconButton(
+          // Метка — графический элемент кнопки, а не читаемый текст:
+          // системный масштаб шрифта её не раздувает (как «A–B»).
+          icon: Text(
+            '×$count',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontSize: (iconSize * 0.42).clamp(9.0, 14.0),
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: active ? accent : null,
+            ),
+          ),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          tooltip: localizations.playCountTooltip(count),
+          iconSize: iconSize,
+          padding: const EdgeInsets.all(4.0),
+          constraints: buttonSize == null
+              ? null
+              : BoxConstraints.tightFor(width: buttonSize, height: buttonSize),
+          style: buttonSize == null
+              ? null
+              : IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        ),
+      ),
+    );
+  }
+
+  /// Ряд кнопок управления плеером (lingotune-032): влезает в ширину панели
+  /// (худший случай — все подсветки активны) — обычная раскладка spaceEvenly;
+  /// не влезает даже в минимальных размерах (узкий экран) — полоса
+  /// скроллится пальцем, как верхнее меню (lingotune-025): кнопки остаются
+  /// крупными, ничего не обрезается и не ужимается дальше.
+  Widget _buildControlsRow(PlayerControlsFit fit, List<Widget> children) {
+    if (fit.fits) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: children,
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final child in children)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: child,
+            ),
+        ],
+      ),
+    );
+  }
+
   void _showSpeedDialog() {
     final speeds = [0.5, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
     final l10n = AppLocalizations.of(context)!;
@@ -4764,9 +4889,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                     return AnimatedBuilder(
                       animation: _studyModeService,
                       builder: (context, _) {
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
+                        return _buildControlsRow(
+                          fit,
+                          [
                             Container(
                               decoration: BoxDecoration(
                                 color: _isShuffleEnabled
@@ -4914,6 +5039,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 iconSize: iconSize, buttonSize: fit.buttonSize),
                             _buildAbRepeatButton(isLandscape,
                                 iconSize: iconSize, buttonSize: fit.buttonSize),
+                            _buildPlayCountButton(
+                              iconSize: iconSize,
+                              buttonSize: fit.buttonSize,
+                            ),
                           ],
                         );
                       },

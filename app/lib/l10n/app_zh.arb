@@ -781,5 +781,8 @@
       "playlistMovedToTop": "“{name}”已移到顶层",
       "playlistMoveRejected": "播放列表不能嵌套到自身或其子播放列表中",
       "playlistNoMoveTargets": "没有其他可嵌套的播放列表",
-      "deleteGroupWarning": "子播放列表会保留，并移到顶层。"
+      "deleteGroupWarning": "子播放列表会保留，并移到顶层。",
+      "playCountTooltip": "单曲连续播放次数：{count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "选择单曲连续播放次数"
 }

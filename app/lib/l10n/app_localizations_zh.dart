@@ -2447,4 +2447,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => '子播放列表会保留，并移到顶层。';
+
+  @override
+  String playCountTooltip(int count) {
+    return '单曲连续播放次数：$count';
+  }
+
+  @override
+  String get playCountMenuTitle => '选择单曲连续播放次数';
 }

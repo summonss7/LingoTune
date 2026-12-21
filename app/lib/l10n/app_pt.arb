@@ -781,5 +781,8 @@
       "playlistMovedToTop": "\"{name}\" movida para o nível principal",
       "playlistMoveRejected": "Uma playlist não pode ser aninhada nela mesma nem em uma de suas playlists",
       "playlistNoMoveTargets": "Não há outra playlist onde aninhá-la",
-      "deleteGroupWarning": "As playlists aninhadas serão mantidas e movidas para o nível principal."
+      "deleteGroupWarning": "As playlists aninhadas serão mantidas e movidas para o nível principal.",
+      "playCountTooltip": "Vezes para tocar a faixa seguidas: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "Quantas vezes tocar a faixa"
 }

@@ -2447,4 +2447,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'As playlists aninhadas serão mantidas e movidas para o nível principal.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Vezes para tocar a faixa seguidas: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'Quantas vezes tocar a faixa';
 }

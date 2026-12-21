@@ -2447,4 +2447,12 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Вкладені плейлисти залишаться — їх буде винесено на верхній рівень.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Кількість прослуховувань треку підряд: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'Скільки разів відтворювати трек';
 }

@@ -781,5 +781,8 @@
       "playlistMovedToTop": "„{name}” a fost mutat la nivelul principal",
       "playlistMoveRejected": "Un playlist nu poate fi imbricat în el însuși sau într-unul dintre playlist-urile lui",
       "playlistNoMoveTargets": "Nu există alt playlist în care să fie imbricat",
-      "deleteGroupWarning": "Playlist-urile imbricate rămân și vor fi mutate la nivelul principal."
+      "deleteGroupWarning": "Playlist-urile imbricate rămân și vor fi mutate la nivelul principal.",
+      "playCountTooltip": "De câte ori se redă pista la rând: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "De câte ori să se reda pista"
 }

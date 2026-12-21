@@ -781,5 +781,8 @@
       "playlistMovedToTop": "« {name} » sortie au niveau supérieur",
       "playlistMoveRejected": "Une playlist ne peut pas être imbriquée dans elle-même ou dans une de ses sous-playlists",
       "playlistNoMoveTargets": "Aucune autre playlist dans laquelle la placer",
-      "deleteGroupWarning": "Les sous-playlists seront conservées et remontées au niveau supérieur."
+      "deleteGroupWarning": "Les sous-playlists seront conservées et remontées au niveau supérieur.",
+      "playCountTooltip": "Nombre de lectures consécutives du titre : {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "Combien de fois lire le titre"
 }

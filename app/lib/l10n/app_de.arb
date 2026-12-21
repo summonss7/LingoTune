@@ -781,5 +781,8 @@
       "playlistMovedToTop": "„{name}“ wurde auf die oberste Ebene geholt",
       "playlistMoveRejected": "Eine Playlist kann nicht in sich selbst oder in eine eigene Unter-Playlist verschoben werden",
       "playlistNoMoveTargets": "Es gibt keine andere Playlist, in die sie verschoben werden könnte",
-      "deleteGroupWarning": "Verschachtelte Playlists bleiben erhalten und werden auf die oberste Ebene geholt."
+      "deleteGroupWarning": "Verschachtelte Playlists bleiben erhalten und werden auf die oberste Ebene geholt.",
+      "playCountTooltip": "Wie oft der Titel hintereinander gespielt wird: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "Wie oft den Titel hintereinander abspielen?"
 }

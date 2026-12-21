@@ -2447,4 +2447,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'ستبقى القوائم المتداخلة وسيتم نقلها إلى المستوى الأعلى.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'عدد مرات تشغيل المقطع على التوالي: $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'كم مرة يتم تشغيل المقطع';
 }

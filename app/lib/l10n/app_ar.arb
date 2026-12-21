@@ -781,5 +781,8 @@
       "playlistMovedToTop": "تم نقل \"{name}\" إلى المستوى الأعلى",
       "playlistMoveRejected": "لا يمكن تضمين قائمة التشغيل داخل نفسها أو داخل إحدى قوائمها المتداخلة",
       "playlistNoMoveTargets": "لا توجد قائمة تشغيل أخرى لتضمينها بداخلها",
-      "deleteGroupWarning": "ستبقى القوائم المتداخلة وسيتم نقلها إلى المستوى الأعلى."
+      "deleteGroupWarning": "ستبقى القوائم المتداخلة وسيتم نقلها إلى المستوى الأعلى.",
+      "playCountTooltip": "عدد مرات تشغيل المقطع على التوالي: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "كم مرة يتم تشغيل المقطع"
 }

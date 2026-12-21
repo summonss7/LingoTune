@@ -2447,4 +2447,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteGroupWarning => 'Les sous-playlists seront conservées et remontées au niveau supérieur.';
+
+  @override
+  String playCountTooltip(int count) {
+    return 'Nombre de lectures consécutives du titre : $count';
+  }
+
+  @override
+  String get playCountMenuTitle => 'Combien de fois lire le titre';
 }

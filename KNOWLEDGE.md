@@ -323,6 +323,22 @@ void main() {
   not repeated immediately, reshuffled each cycle; the queue itself becomes
   `_activePlaybackList` so indices/prev/notification stay consistent. Without shuffle,
   `allPlaylists` remains sequential (folder by folder, `_playNextFromAllPlaylists`).
+- **N plays in a row** (v5.12.15, `PlayRepeatCounter`): the «×N» player-bar button
+  after A–B picks 1–5 (persisted as `playRepeatCount`, like loop/shuffle). The
+  counter is the single owner of the decision: `AudioService.resolveTrackCompletion()`
+  is idempotent per completion (latched until the next non-completed event) and
+  is called both from the service's `playbackEventStream` listener (before
+  `onSongComplete`) and from the study path (`_onStudySongCompleted` — its
+  detector may fire first). `true` → the CURRENT track restarts instead of
+  next: `BackgroundAudioHandler.restartForPlayCount()` reuses the loop-one
+  restart (`_isHandlingCompletion`, `onLoopOneRestartFailed`), skipped while a
+  study session is active (the screen reloads the same song via `_playSong`).
+  The screen mirrors loop-one: `onSongComplete`/watchdog treat
+  `isTrackRepeatPending` as "repeat current" (full-reload fallback on a failed
+  restart). `LoopMode.one` wins (infinite). The count resets only when the song
+  id changes (`noteSong`) — loop-one/study/watchdog reloads keep it.
+  `PlayerControlsMetrics`: 8 buttons; `fits == false` → the bar scrolls
+  horizontally (`_buildControlsRow`), like the header strip (lingotune-025).
 - **A–B section repeat** (v5.12.0, `AbRepeatController` + `AbRepeatSliderTrackShape`):
   tap the «A–B» player-bar button to mark start A, second tap marks end B —
   the segment loops; third tap / long-press clears. `AudioService` owns the
@@ -816,7 +832,7 @@ Run `flutter pub get` after modifying `app/pubspec.yaml`
 
 - **models/**: Data models (Song, Playlist, Translation, LyricLine, LoopMode, GenerationResult, TranslationRequest)
 - **services/**: Business logic
-  - **Audio**: `AudioService`, `BackgroundAudioHandler`, `AudioPositionCorrector`, `AbRepeatController` (A–B section repeat, v5.12.0)
+  - **Audio**: `AudioService`, `BackgroundAudioHandler`, `AudioPositionCorrector`, `AbRepeatController` (A–B section repeat, v5.12.0), `PlayRepeatCounter` (N plays in a row, v5.12.15)
   - **Data**: `DatabaseService` (sqflite singleton), `LyricsService`, `TranslationService`, `PlaylistService`, `SongImportService`, `FolderImportService`, `FolderConfigService`, `ExportImportService`, `CoverArtService`
   - **AI / API**: `DeepSeekApiService`, `TranslationApiService`, `LyricsApiService`, `LyricsGeneratorService`
   - **Study mode**: `StudyModeService` (line-by-line translation playback coordinator)

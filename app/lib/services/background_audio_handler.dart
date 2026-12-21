@@ -198,9 +198,23 @@ class BackgroundAudioHandler extends BaseAudioHandler with QueueHandler, SeekHan
   bool Function()? isStudySessionActive;
 
   /// Идёт ли прямо сейчас перезапуск трека LoopMode.one в [_restartLoopOne]
-  /// (v5.8.12). Используется completion watchdog'ом экрана: пока true —
-  /// ретраи хендлера ещё не закончились, форсить перезагрузку рано.
+  /// (v5.8.12) — или повтора по счётчику прослушиваний
+  /// ([restartForPlayCount], lingotune-032). Используется completion
+  /// watchdog'ом экрана: пока true — ретраи хендлера ещё не закончились,
+  /// форсить перезагрузку рано.
   bool get isRestartingLoopOne => _isHandlingCompletion;
+
+  /// Рестарт трека по счётчику прослушиваний (lingotune-032): решение принял
+  /// AudioService (владелец счётчика) — здесь только исполнение тем же
+  /// рестартом, что и LoopMode.one, с той же страховкой: пока идёт,
+  /// [isRestartingLoopOne] держит watchdog экрана, при исчерпании попыток
+  /// экран получает onLoopOneRestartFailed и делает полную перезагрузку.
+  void restartForPlayCount() {
+    if (_isHandlingCompletion) return;
+    _isHandlingCompletion = true;
+    debugPrint('✓ BackgroundAudioHandler: play-count repeat - restarting song');
+    _restartLoopOne();
+  }
 
   /// Вызывается в начале прерывания аудиосессии (входящий звонок, будильник,
   /// другой плеер). Возвращает `true` если колбэк взял управление паузой на себя

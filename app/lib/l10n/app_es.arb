@@ -781,5 +781,8 @@
       "playlistMovedToTop": "\"{name}\" sacada al nivel superior",
       "playlistMoveRejected": "Una lista no puede anidarse en sí misma ni en una de sus listas anidadas",
       "playlistNoMoveTargets": "No hay otra lista en la que anidarla",
-      "deleteGroupWarning": "Las listas anidadas se conservarán y pasarán al nivel superior."
+      "deleteGroupWarning": "Las listas anidadas se conservarán y pasarán al nivel superior.",
+      "playCountTooltip": "Veces que se reproduce la pista seguidas: {count}",
+      "@playCountTooltip": {"placeholders": {"count": {"type": "int"}}},
+      "playCountMenuTitle": "¿Cuántas veces reproducir la pista?"
 }

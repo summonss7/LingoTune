@@ -4612,6 +4612,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nested playlists will stay — they will be moved to the top level.'**
   String get deleteGroupWarning;
+
+  /// No description provided for @playCountTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Times to play the track in a row: {count}'**
+  String playCountTooltip(int count);
+
+  /// No description provided for @playCountMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How many times to play the track'**
+  String get playCountMenuTitle;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

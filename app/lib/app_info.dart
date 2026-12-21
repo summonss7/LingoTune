@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.14';
+  static const String version = '5.12.15';
 
-  static const String versionCode = '258';
+  static const String versionCode = '259';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -92,6 +92,7 @@ class AppInfo {
     '👉 Swipe left/right in the player = next/previous track (video, lyrics, full screen)',
     '🗂️ Nested playlists: drag a playlist onto another to build a tree, collapse/expand branches, play a whole section',
     '🔢 Playlist folders show the total song count of the whole branch (own + nested, no duplicates)',
+    '🔁 Listen count «×N» (button after A–B): play each track 2–5 times in a row before moving on — and the player button row now scrolls sideways with a finger on narrow screens instead of shrinking',
   ];
 
   static const List<String> supportedLanguages = [

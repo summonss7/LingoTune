@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingotune/widgets/player_controls_metrics.dart';
 
-/// Регресс-тест ряда кнопок управления плеером (lingotune-020).
+/// Регресс-тест ряда кнопок управления плеером (lingotune-020, lingotune-032).
 ///
 /// Старый расчёт в player_screen.dart оценивал ширину ряда как
 /// «48px на кнопку + два спейсинга», но IconButton по умолчанию занимает
@@ -16,8 +16,13 @@ import 'package:lingotune/widgets/player_controls_metrics.dart';
 /// часть — паддинги кнопок и рамки подсветок — не масштабируется), каждая
 /// кнопка закрепляет их констрейнтом BoxConstraints.tightFor, метка «A–B»
 /// не раздувается системным масштабом шрифта. Структура ниже зеркалит ряд
-/// из player_screen.dart, причём shuffle/loop/A–B показаны активными
+/// из player_screen.dart, причём shuffle/loop/A–B/«×N» показаны активными
 /// (рамки по 2px с каждой стороны — худший случай ширины).
+///
+/// lingotune-032: в ряду девятый элемент — кнопка «×N» (число
+/// прослушиваний трека). Ряд влезает — обычная раскладка; не влезает даже
+/// в минимальных размерах (узкий экран) — полоса скроллится пальцем,
+/// как верхнее меню плеера (lingotune-025).
 
 const _panelPaddingPortrait = 16.0;
 
@@ -48,6 +53,58 @@ IconButton _ctrlButton(
   );
 }
 
+/// Зеркалит PlayerScreen._buildControlsRow: static Row, когда влезает,
+/// иначе горизонтальная прокрутка.
+Widget _row(PlayerControlsFit fit, List<Widget> children) {
+  if (fit.fits) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: children,
+    );
+  }
+  return SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 2),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final child in children)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: child,
+          ),
+      ],
+    ),
+  );
+}
+
+/// Текстовая кнопка ряда («A–B», «×N»): метка — графический элемент, не
+/// читаемый текст — системный масштаб шрифта её не раздувает.
+Widget _labelButton(
+  String label,
+  PlayerControlsFit fit,
+  BoxConstraints constraints,
+) {
+  return IconButton(
+    icon: Text(
+      label,
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        fontSize: (fit.iconSize * 0.42).clamp(9.0, 14.0),
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+      ),
+    ),
+    onPressed: () {},
+    iconSize: fit.iconSize,
+    padding: const EdgeInsets.all(4.0),
+    constraints: constraints,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
+}
+
 Widget _buildApp(TextScaler scaler) {
   return MediaQuery(
     data: MediaQueryData(textScaler: scaler),
@@ -69,64 +126,46 @@ Widget _buildApp(TextScaler scaler) {
                   width: fit.buttonSize,
                   height: fit.buttonSize,
                 );
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _highlighted(
-                      true,
-                      _ctrlButton(Icons.shuffle, fit, buttonConstraints),
+                return _row(fit, [
+                  _highlighted(
+                    true,
+                    _ctrlButton(Icons.shuffle, fit, buttonConstraints),
+                  ),
+                  _ctrlButton(Icons.skip_previous, fit, buttonConstraints),
+                  _ctrlButton(Icons.replay_10, fit, buttonConstraints),
+                  SizedBox(
+                    width: fit.fabSize,
+                    height: fit.fabSize,
+                    child: FloatingActionButton(
+                      onPressed: () {},
+                      child: Icon(Icons.play_arrow, size: fit.fabIconSize),
                     ),
-                    _ctrlButton(Icons.skip_previous, fit, buttonConstraints),
-                    _ctrlButton(Icons.replay_10, fit, buttonConstraints),
-                    SizedBox(
-                      width: fit.fabSize,
-                      height: fit.fabSize,
-                      child: FloatingActionButton(
-                        onPressed: () {},
-                        child: Icon(Icons.play_arrow, size: fit.fabIconSize),
-                      ),
-                    ),
-                    _ctrlButton(Icons.forward_10, fit, buttonConstraints),
-                    _ctrlButton(Icons.skip_next, fit, buttonConstraints),
-                    _highlighted(
-                      true,
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          _ctrlButton(Icons.repeat, fit, buttonConstraints),
-                          const Positioned(
-                            right: 4,
-                            bottom: 4,
-                            child: Icon(Icons.list, size: 10),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _highlighted(
-                      true,
-                      IconButton(
-                        // Метка A–B — графический элемент, не читаемый
-                        // текст: системный масштаб шрифта её не раздувает.
-                        icon: Text(
-                          'A–B',
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                            fontSize: (fit.iconSize * 0.42).clamp(9.0, 14.0),
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
+                  ),
+                  _ctrlButton(Icons.forward_10, fit, buttonConstraints),
+                  _ctrlButton(Icons.skip_next, fit, buttonConstraints),
+                  _highlighted(
+                    true,
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        _ctrlButton(Icons.repeat, fit, buttonConstraints),
+                        const Positioned(
+                          right: 4,
+                          bottom: 4,
+                          child: Icon(Icons.list, size: 10),
                         ),
-                        onPressed: () {},
-                        iconSize: fit.iconSize,
-                        padding: const EdgeInsets.all(4.0),
-                        constraints: buttonConstraints,
-                        style: IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
-                );
+                  ),
+                  _highlighted(
+                    true,
+                    _labelButton('A–B', fit, buttonConstraints),
+                  ),
+                  _highlighted(
+                    true,
+                    _labelButton('×3', fit, buttonConstraints),
+                  ),
+                ]);
               },
             ),
           ),
@@ -135,6 +174,11 @@ Widget _buildApp(TextScaler scaler) {
     ),
   );
 }
+
+/// Прокручивается ли ряд (горизонтальный SingleChildScrollView в дереве).
+Finder get _scrollableRow => find.byWidgetPredicate(
+      (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+    );
 
 void main() {
   // Эмулятор duopulse-e2e: 1080×2400 @ 420dpi (dpr 2.625): тот же экран,
@@ -149,30 +193,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull,
           reason: 'overflow ряда кнопок плеера при textScale $scale');
+      // Все девять кнопок влезают — ряд статичный, прокрутка не нужна.
+      expect(_scrollableRow, findsNothing);
+      final screenW =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(tester.getRect(find.text('×3')).right, lessThanOrEqualTo(screenW),
+          reason: 'кнопка «×N» обрезана краем экрана');
     });
   }
 
-  test('fit: при 420dpi (доступно ~379px) размеры не сжимаются', () {
+  testWidgets('узкий экран (320dp): ряд скроллится пальцем до кнопки «×N»',
+      (tester) async {
+    // 720×1600 @ 420dpi → 274 лог. px: минимальные размеры ряда (~316px)
+    // не влезают — включается прокрутка.
+    tester.view.physicalSize = const Size(720, 1600);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildApp(TextScaler.linear(1.0)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull,
+        reason: 'overflow прокручиваемого ряда');
+    expect(_scrollableRow, findsOneWidget);
+    // Кнопка «×N» — последняя: до прокрутки за краем, после свайпа — под пальцем.
+    expect(find.text('×3'), findsOneWidget);
+    expect(find.text('×3').hitTestable(), findsNothing);
+    await tester.drag(_scrollableRow, const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('×3').hitTestable(), findsOneWidget);
+  });
+
+  test('fit: при 420dpi (доступно ~379px) девять кнопок влезают без прокрутки',
+      () {
     final available = 1080 / 2.625 - 2 * _panelPaddingPortrait;
     final fit = PlayerControlsMetrics.fit(available, isLandscape: false);
-    expect(fit.iconSize, 32.0);
-    expect(fit.buttonSize, 40.0);
-    expect(fit.fabSize, 56.0);
+    // Кнопок стало больше (lingotune-032) — иконки чуть уже базовых, но
+    // заметно выше минимума.
+    expect(fit.iconSize, lessThan(32.0));
+    expect(fit.iconSize, greaterThan(PlayerControlsMetrics.minIconSize + 4));
+    expect(fit.fits, isTrue);
     // Худший случай (все рамки активны) влезает с запасом на зазоры.
     expect(fit.worstCaseWidth, lessThanOrEqualTo(available));
   });
 
-  test('fit: худший случай влезает во все практические ширины', () {
-    // От 248px (уже узких 320dp-экранов минус паддинги) до 1400px
-    // (планшеты/ландскейп); ниже 248px упираются минимумы иконки/FAB —
-    // таких экранов у телефона в портрете не бывает.
+  test('fit: распространённые ширины (360dp, 393dp) — ряд статичный', () {
+    for (final width in [360.0, 393.0, 412.0]) {
+      final fit = PlayerControlsMetrics.fit(width - 2 * _panelPaddingPortrait,
+          isLandscape: false);
+      expect(fit.fits, isTrue, reason: 'ряд уехал в прокрутку при $width dp');
+      expect(fit.iconSize,
+          greaterThanOrEqualTo(PlayerControlsMetrics.minIconSize));
+    }
+  });
+
+  test('fit: худший случай влезает от минимальной ширины ряда и выше', () {
+    // Минимальный ряд: 8 кнопок по (24 + 8) + FAB 44 + рамки 16 = 316px.
+    // Ниже (320dp-экран и уже) — прокрутка, см. тест выше.
+    const minRow = PlayerControlsMetrics.buttonCount *
+            (PlayerControlsMetrics.minIconSize +
+                PlayerControlsMetrics.buttonPadding) +
+        PlayerControlsMetrics.minFabSize +
+        PlayerControlsMetrics.activeBorderAllowance;
+    expect(minRow, 316.0);
     for (final isLandscape in [false, true]) {
-      final from = isLandscape ? 236.0 : 248.0;
-      for (double w = from; w <= 1400; w += 0.25) {
+      for (double w = minRow; w <= 1400; w += 0.25) {
         final fit = PlayerControlsMetrics.fit(w, isLandscape: isLandscape);
+        expect(fit.fits, isTrue, reason: 'не влез при ширине $w');
         expect(fit.worstCaseWidth, lessThanOrEqualTo(w + 1e-9),
             reason: 'overflow при ширине $w (landscape=$isLandscape)');
       }
+      // Уже минимума — размеры упираются в минимум и ряд скроллится.
+      final narrow =
+          PlayerControlsMetrics.fit(minRow - 1, isLandscape: isLandscape);
+      expect(narrow.fits, isFalse);
+      expect(narrow.iconSize, PlayerControlsMetrics.minIconSize);
+      expect(narrow.fabSize, PlayerControlsMetrics.minFabSize);
     }
   });
 }
