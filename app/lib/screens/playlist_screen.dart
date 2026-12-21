@@ -58,7 +58,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   final Set<String> _expandedIds = <String>{};
 
   /// Счётчики песен строк — чтобы при перестройке списка не мигали нулём.
-  final Map<String, int> _songCounts = <String, int>{};
+  /// Группе храним и свои песни, и все материалы ветки (lingotune-031).
+  final Map<String, ({int own, int total})> _songCounts =
+      <String, ({int own, int total})>{};
 
   /// Плейлист, который сейчас тянут, и автопрокрутка списка у кромок.
   Playlist? _dragged;
@@ -1352,18 +1354,31 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     if (mounted) setState(() => _dragged = null);
   }
 
+  /// Свои песни строки, а группе — ещё и все материалы ветки (lingotune-031):
+  /// верхняя папка показывает количество песен вместе с вложенными.
+  Future<({int own, int total})> _rowSongCounts(PlaylistTreeRow row) async {
+    final own = await _playlistService.getPlaylistSongCount(row.playlist.id);
+    if (!row.hasChildren) return (own: own, total: own);
+    final branchIds = [
+      for (final node in row.node.walk()) node.playlist.id,
+    ];
+    final total = await _playlistService.getBranchSongCount(branchIds);
+    return (own: own, total: total);
+  }
+
   Widget _buildTreeRow(BuildContext context, PlaylistTreeRow row) {
     final playlist = row.playlist;
-    final card = FutureBuilder<int>(
-      future: _playlistService.getPlaylistSongCount(playlist.id),
+    final card = FutureBuilder<({int own, int total})>(
+      future: _rowSongCounts(row),
       initialData: _songCounts[playlist.id],
       builder: (context, snapshot) {
-        final songCount = snapshot.data ?? 0;
-        _songCounts[playlist.id] = songCount;
+        final counts = snapshot.data ?? (own: 0, total: 0);
+        _songCounts[playlist.id] = counts;
         final card = _buildPlaylistCard(
           context,
           playlist,
-          songCount: songCount,
+          songCount: counts.total,
+          ownSongCount: counts.own,
           node: row.node,
           isExpanded: row.isExpanded,
         );
@@ -1431,6 +1446,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     BuildContext context,
     Playlist playlist, {
     required int songCount,
+    required int ownSongCount,
     required PlaylistNode node,
     required bool isExpanded,
   }) {
@@ -1515,6 +1531,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Группа показывает все материалы ветки, включая вложенные
+            // (lingotune-031); у обычного плейлиста total == own.
             Text('$songCount ${l10n.allSongs.toLowerCase()}'),
             if (isGroup)
               Text(
@@ -1552,7 +1570,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       playlist,
                       node,
                       l10n,
-                      songCount: songCount,
+                      // «Открыть песни» ведёт к собственным песням группы —
+                      // считаем их, а не всю ветку (lingotune-031).
+                      songCount: ownSongCount,
                     ),
                 ],
               )

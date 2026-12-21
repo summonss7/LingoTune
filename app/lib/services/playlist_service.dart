@@ -159,6 +159,12 @@ class PlaylistService {
     return await _databaseService.getPlaylistSongCount(playlistId);
   }
 
+  /// Материалы всей ветки (lingotune-031): свои песни группы плюс все
+  /// вложенные, дубли не считаются — это счётчик «сколько в папке».
+  Future<int> getBranchSongCount(List<String> playlistIds) async {
+    return await _databaseService.getBranchSongCount(playlistIds);
+  }
+
   Future<void> addSongToPlaylist(String playlistId, String songId) async {
     await _databaseService.addSongToPlaylist(playlistId, songId);
   }

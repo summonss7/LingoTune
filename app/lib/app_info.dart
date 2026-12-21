@@ -4,9 +4,9 @@
 class AppInfo {
   static const String appName = 'LingoTune';
   static const String packageName = 'com.lingotune.app';
-  static const String version = '5.12.13';
+  static const String version = '5.12.14';
 
-  static const String versionCode = '257';
+  static const String versionCode = '258';
   static const String developerName = 'Z.AI GLM & Цимбалов Артем';
   static const String developerEmail = 'support@lingotune.com';
   static const String website = 'https://lingotune.app';
@@ -91,6 +91,7 @@ class AppInfo {
     '🎬 Fix: "watch video" mode no longer stutters while the sound stays smooth — the player no longer decodes the same video twice, and the picture now glides to keep up with the sound instead of freezing into place with seeks',
     '👉 Swipe left/right in the player = next/previous track (video, lyrics, full screen)',
     '🗂️ Nested playlists: drag a playlist onto another to build a tree, collapse/expand branches, play a whole section',
+    '🔢 Playlist folders show the total song count of the whole branch (own + nested, no duplicates)',
   ];
 
   static const List<String> supportedLanguages = [

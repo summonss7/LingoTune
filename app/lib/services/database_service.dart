@@ -637,6 +637,21 @@ class DatabaseService {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  /// Песни без повторов во всей ветке плейлистов (lingotune-031): одна и та
+  /// же песня, лежащая в нескольких вложенных, считается один раз.
+  Future<int> getBranchSongCount(List<String> playlistIds) async {
+    if (playlistIds.isEmpty) return 0;
+    final db = await database;
+    final result = await db.rawQuery(
+      '''
+      SELECT COUNT(DISTINCT songId) as count FROM playlist_songs
+      WHERE playlistId IN (${List.filled(playlistIds.length, '?').join(', ')})
+    ''',
+      playlistIds,
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
   Future<void> updateSongAudioPath(String songId, String newAudioPath) async {
     final db = await database;
     await db.update(
