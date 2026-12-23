@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 
 /// Метрики ряда кнопок управления плеером (lingotune-020).
 ///
-/// Ряд: 8 IconButton (shuffle, prev, −10с, +10с, next, loop, A–B, «×N» —
-/// число прослушиваний трека, lingotune-032) + центральный
-/// FloatingActionButton, раскладка `spaceEvenly`. IconButton
+/// Ряд: 8 IconButton (слева shuffle, loop, prev, −10с; справа +10с, next,
+/// «×N» — число прослушиваний трека, lingotune-032, — и A–B) + центральный
+/// FloatingActionButton, раскладка `spaceEvenly`; половины зеркальны,
+/// поэтому FAB ровно по центру ряда (lingotune-033). IconButton
 /// по умолчанию занимает минимум `kMinInteractiveDimension` = 48×48
 /// «regardless of the actual iconSize» — поэтому в player_screen.dart
 /// размеры кнопок обязательно закрепляются констрейнтами

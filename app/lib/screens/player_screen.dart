@@ -3553,6 +3553,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// не влезает даже в минимальных размерах (узкий экран) — полоса
   /// скроллится пальцем, как верхнее меню (lingotune-025): кнопки остаются
   /// крупными, ничего не обрезается и не ужимается дальше.
+  ///
+  /// Ряд зеркален относительно FAB (lingotune-033): слева shuffle, loop,
+  /// prev и перемотка назад; справа перемотка вперёд, next, «×N», A–B —
+  /// кнопка плей ровно по центру.
   Widget _buildControlsRow(PlayerControlsFit fit, List<Widget> children) {
     if (fit.fits) {
       return Row(
@@ -4925,6 +4929,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 style: buttonStyle,
                               ),
                             ),
+                            _buildLoopButton(isLandscape,
+                                iconSize: iconSize, buttonSize: fit.buttonSize),
                             IconButton(
                               icon: const Icon(Icons.skip_previous),
                               onPressed:
@@ -5035,14 +5041,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                               constraints: buttonConstraints,
                               style: buttonStyle,
                             ),
-                            _buildLoopButton(isLandscape,
-                                iconSize: iconSize, buttonSize: fit.buttonSize),
-                            _buildAbRepeatButton(isLandscape,
-                                iconSize: iconSize, buttonSize: fit.buttonSize),
                             _buildPlayCountButton(
                               iconSize: iconSize,
                               buttonSize: fit.buttonSize,
                             ),
+                            _buildAbRepeatButton(isLandscape,
+                                iconSize: iconSize, buttonSize: fit.buttonSize),
                           ],
                         );
                       },

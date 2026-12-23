@@ -23,6 +23,10 @@ import 'package:lingotune/widgets/player_controls_metrics.dart';
 /// прослушиваний трека). Ряд влезает — обычная раскладка; не влезает даже
 /// в минимальных размерах (узкий экран) — полоса скроллится пальцем,
 /// как верхнее меню плеера (lingotune-025).
+///
+/// lingotune-033: ряд зеркален относительно FAB: слева shuffle, loop, prev,
+/// перемотка назад; справа перемотка вперёд, next, «×N», A–B — кнопка
+/// плей ровно по центру.
 
 const _panelPaddingPortrait = 16.0;
 
@@ -131,18 +135,6 @@ Widget _buildApp(TextScaler scaler) {
                     true,
                     _ctrlButton(Icons.shuffle, fit, buttonConstraints),
                   ),
-                  _ctrlButton(Icons.skip_previous, fit, buttonConstraints),
-                  _ctrlButton(Icons.replay_10, fit, buttonConstraints),
-                  SizedBox(
-                    width: fit.fabSize,
-                    height: fit.fabSize,
-                    child: FloatingActionButton(
-                      onPressed: () {},
-                      child: Icon(Icons.play_arrow, size: fit.fabIconSize),
-                    ),
-                  ),
-                  _ctrlButton(Icons.forward_10, fit, buttonConstraints),
-                  _ctrlButton(Icons.skip_next, fit, buttonConstraints),
                   _highlighted(
                     true,
                     Stack(
@@ -157,13 +149,25 @@ Widget _buildApp(TextScaler scaler) {
                       ],
                     ),
                   ),
-                  _highlighted(
-                    true,
-                    _labelButton('A–B', fit, buttonConstraints),
+                  _ctrlButton(Icons.skip_previous, fit, buttonConstraints),
+                  _ctrlButton(Icons.replay_10, fit, buttonConstraints),
+                  SizedBox(
+                    width: fit.fabSize,
+                    height: fit.fabSize,
+                    child: FloatingActionButton(
+                      onPressed: () {},
+                      child: Icon(Icons.play_arrow, size: fit.fabIconSize),
+                    ),
                   ),
+                  _ctrlButton(Icons.forward_10, fit, buttonConstraints),
+                  _ctrlButton(Icons.skip_next, fit, buttonConstraints),
                   _highlighted(
                     true,
                     _labelButton('×3', fit, buttonConstraints),
+                  ),
+                  _highlighted(
+                    true,
+                    _labelButton('A–B', fit, buttonConstraints),
                   ),
                 ]);
               },
@@ -197,12 +201,16 @@ void main() {
       expect(_scrollableRow, findsNothing);
       final screenW =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
-      expect(tester.getRect(find.text('×3')).right, lessThanOrEqualTo(screenW),
-          reason: 'кнопка «×N» обрезана краем экрана');
+      expect(tester.getRect(find.text('A–B')).right, lessThanOrEqualTo(screenW),
+          reason: 'кнопка A–B обрезана краем экрана');
+      // Кнопка плей — ровно по центру ряда (lingotune-033).
+      expect(tester.getCenter(find.byType(FloatingActionButton)).dx,
+          closeTo(screenW / 2, 0.5),
+          reason: 'кнопка плей не по центру при textScale $scale');
     });
   }
 
-  testWidgets('узкий экран (320dp): ряд скроллится пальцем до кнопки «×N»',
+  testWidgets('узкий экран (320dp): ряд скроллится пальцем до кнопки A–B',
       (tester) async {
     // 720×1600 @ 420dpi → 274 лог. px: минимальные размеры ряда (~316px)
     // не влезают — включается прокрутка.
@@ -214,12 +222,43 @@ void main() {
     expect(tester.takeException(), isNull,
         reason: 'overflow прокручиваемого ряда');
     expect(_scrollableRow, findsOneWidget);
-    // Кнопка «×N» — последняя: до прокрутки за краем, после свайпа — под пальцем.
-    expect(find.text('×3'), findsOneWidget);
-    expect(find.text('×3').hitTestable(), findsNothing);
+    // A–B — последняя кнопка ряда: до прокрутки за краем, после свайпа — под пальцем.
+    expect(find.text('A–B'), findsOneWidget);
+    expect(find.text('A–B').hitTestable(), findsNothing);
     await tester.drag(_scrollableRow, const Offset(-400, 0));
     await tester.pumpAndSettle();
-    expect(find.text('×3').hitTestable(), findsOneWidget);
+    expect(find.text('A–B').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('ряд зеркален: кнопка плей ровно по центру (lingotune-033)',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildApp(TextScaler.linear(1.0)));
+    await tester.pumpAndSettle();
+
+    // Центры кнопок слева направо: loop после shuffle, «×N» перед A–B.
+    final xs = [
+      find.byIcon(Icons.shuffle),
+      find.byIcon(Icons.repeat),
+      find.byIcon(Icons.skip_previous),
+      find.byIcon(Icons.replay_10),
+      find.byType(FloatingActionButton),
+      find.byIcon(Icons.forward_10),
+      find.byIcon(Icons.skip_next),
+      find.text('×3'),
+      find.text('A–B'),
+    ].map((f) => tester.getCenter(f).dx).toList();
+    for (var i = 1; i < xs.length; i++) {
+      expect(xs[i], greaterThan(xs[i - 1]), reason: 'порядок кнопок #$i');
+    }
+    final screenW =
+        tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    // Кнопка плей — в центре экрана, равноудалена от крайних кнопок ряда.
+    expect(xs[4], closeTo(screenW / 2, 0.5),
+        reason: 'кнопка плей не по центру');
+    expect(xs[4] - xs[0], closeTo(xs[8] - xs[4], 0.5));
   });
 
   test('fit: при 420dpi (доступно ~379px) девять кнопок влезают без прокрутки',

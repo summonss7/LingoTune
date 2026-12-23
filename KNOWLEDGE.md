@@ -323,8 +323,11 @@ void main() {
   not repeated immediately, reshuffled each cycle; the queue itself becomes
   `_activePlaybackList` so indices/prev/notification stay consistent. Without shuffle,
   `allPlaylists` remains sequential (folder by folder, `_playNextFromAllPlaylists`).
+- **Player button bar layout** (v5.12.16, lingotune-033): the bar is mirrored around
+  the play FAB — left: shuffle, loop, previous, −10s; right: +10s, next, «×N», A–B —
+  so the play button sits exactly in the centre (sizes: `PlayerControlsMetrics`).
 - **N plays in a row** (v5.12.15, `PlayRepeatCounter`): the «×N» player-bar button
-  after A–B picks 1–5 (persisted as `playRepeatCount`, like loop/shuffle). The
+  (just before A–B) picks 1–5 (persisted as `playRepeatCount`, like loop/shuffle). The
   counter is the single owner of the decision: `AudioService.resolveTrackCompletion()`
   is idempotent per completion (latched until the next non-completed event) and
   is called both from the service's `playbackEventStream` listener (before
